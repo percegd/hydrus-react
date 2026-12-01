@@ -32,6 +32,8 @@ html, body {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* clip, não hidden: impede a barra horizontal sem virar scroll container. */
+  overflow-x: clip;
 }
 
 /* Glow decorativo sutil no topo da página */
@@ -486,13 +488,18 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* ---------------- Footer fixo de navegação (menu inferior verde) ----------------
-   left + right: a largura é a do layout. A largura da viewport inclui a
-   barra de rolagem e abre scroll dentro do rodapé. */
+   Sem left+right e sem 100vw: os dois acompanham a viewport visual, maior
+   que o layout quando há rolagem vertical, e a sobra vira scroll horizontal. */
 .wizard-nav-row {
   position: fixed;
   bottom: 0;
   left: 0;
-  right: 0;
+  /* right automático: com left e right juntos, a barra acompanha a viewport
+     visual, ~1px mais larga que o layout quando há rolagem vertical, e essa
+     sobra abre a barra horizontal. 100% menos 1px fica dentro do layout. */
+  right: auto;
+  width: calc(100% - 1px);
+  max-width: calc(100% - 1px);
   margin: 0;
   background: #065f46;
   backdrop-filter: blur(16px) saturate(1.5);
@@ -507,7 +514,7 @@ input[type="range"]::-moz-range-thumb {
   z-index: 9999;
   gap: 12px;
   box-sizing: border-box;
-  overflow: visible;
+  overflow: clip;
 }
 .btn-wizard-next {
   background: #ffffff;
@@ -730,7 +737,6 @@ input[type="range"]::-moz-range-thumb {
 /* ---------------- Modais ---------------- */
 .modal-overlay {
   position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-  width: 100vw; height: 100vh;
   background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   z-index: 10000;
@@ -953,6 +959,7 @@ input[type="range"]::-moz-range-thumb {
 .graph-white-card {
   background: transparent; border: none; border-radius: 14px;
   padding: 10px; box-shadow: none; margin-bottom: 16px;
+  max-width: 100%; min-width: 0;
 }
 .graph-white-card img { display: block; width: 100%; height: auto; }
 .solute-gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 9px; }
@@ -1050,8 +1057,6 @@ input[type="range"]::-moz-range-thumb {
 #fullscreen-loading {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
   background: rgba(0, 0, 0, 0.85);
   z-index: 9999;
   display: flex;
@@ -1121,8 +1126,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (max-width: 767px) {
-  html, body { overflow-x: hidden; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body::before { width: 100vw; }
+  html, body { overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body::before { width: 100%; left: 0; transform: none; }
   .hydrus-container { padding: 10px 10px calc(160px + env(safe-area-inset-bottom, 0px)) 10px; }
   .sim-period { padding-left: 10px; padding-right: 10px; }
   .period-range { flex-direction: column; align-items: stretch; gap: 10px; }

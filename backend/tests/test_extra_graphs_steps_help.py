@@ -277,8 +277,12 @@ def test_wizard_nav_is_fixed_without_viewport_scroll() -> None:
     assert "position: fixed" in block
     assert "bottom: 0" in block
     assert "left: 0" in block
-    assert "right: 0" in block
+    assert "right: auto" in block
+    assert "calc(100% - 1px)" in block
+    assert "overflow: clip" in block
+    assert "right: 0" not in block
     assert "100vw" not in block
+    assert "width: 100vw" not in css
     assert "overflow: auto" not in block
     assert "overflow-x: auto" not in block
     assert "overflow-y: auto" not in block
