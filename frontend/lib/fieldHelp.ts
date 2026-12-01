@@ -99,7 +99,7 @@ export const FIELD_HELP: Record<string, HelpText> = {
   "dose_tab": {
     title: "Dose do nutriente",
     unit: "[kg/ha]",
-    what: "Quantidade de nutriente elementar aplicada por hectare (use o botão de fertilizante comercial para converter dose bruta).",
+    what: "Quantidade de nutriente elementar aplicada por hectare (na forma iônica indicada na linha).",
     simulation: "Define a massa total de nutriente que entra na simulação.",
   },
   "kd_tab": {

@@ -1,8 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import { FERTILIZERS } from "../lib/catalogs";
-import { fertilizerDose } from "../lib/fertilizerDose";
 import HelpIcon from "./HelpIcon";
 
 export type NutrientRow = {
@@ -101,7 +98,6 @@ type Props = {
   addRow: () => void;
   removeRow: (i: number) => void;
   kdInfo: Record<string, { kd: string; citation: string }>;
-  onApplyFertilizer: (doses: Record<string, number>, fertKey?: string, grossDose?: number) => void;
   placement: string;
   setPlacement: (v: string) => void;
   appDay: string;
@@ -140,16 +136,6 @@ function DropIcon() {
   );
 }
 
-function CubeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-      <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-      <line x1="12" y1="22.08" x2="12" y2="12" />
-    </svg>
-  );
-}
-
 function Field({ label, children, fixed, helpKey }: { label: string; children: React.ReactNode; fixed?: boolean; helpKey?: string }) {
   return (
     <label className={`field${fixed ? " fixed" : ""}`}>
@@ -168,7 +154,7 @@ export default function StepNutrients(props: Props) {
   const {
     waterOnly, setWaterOnly,
     rows, setRow, addRow, removeRow,
-    kdInfo, onApplyFertilizer,
+    kdInfo,
     placement, setPlacement,
     appDay, setAppDay,
     zTop, setZTop, zBottom, setZBottom,
@@ -177,27 +163,6 @@ export default function StepNutrients(props: Props) {
     releaseType, setReleaseType,
     releaseDays, setReleaseDays,
   } = props;
-
-  const catalog = FERTILIZERS.commercial;
-  const [fertKey, setFertKey] = useState("polialita");
-  const [grossDose, setGrossDose] = useState("200");
-  const [fertMsg, setFertMsg] = useState("");
-  const [fertError, setFertError] = useState("");
-  const [fertOpen, setFertOpen] = useState(false);
-
-  function applyFertilizer() {
-    setFertMsg("");
-    setFertError("");
-    const gross = parseFloat(grossDose.replace(",", "."));
-    const res = fertilizerDose(fertKey, gross);
-    if ("error" in res) {
-      setFertError(res.error);
-      return;
-    }
-    onApplyFertilizer(res.elemental_doses, fertKey, gross);
-    setFertMsg(res.message);
-    setFertOpen(false);
-  }
 
   function toggleRow(i: number, on: boolean) {
     const cur = rows[i];
@@ -253,14 +218,6 @@ export default function StepNutrients(props: Props) {
 
       {!waterOnly && (
         <>
-          <div className="section-header-row">
-            <button type="button" className="btn-modal-open" onClick={() => { setFertMsg(""); setFertError(""); setFertOpen(true); }}>
-              <span className="cube-icon"><CubeIcon /></span>
-              Carregar Fertilizante Comercial
-            </button>
-          </div>
-          {fertMsg && <p className="hint-text">{fertMsg}</p>}
-
           <div className="nutrient-table-header">
             <span className="col-nutr">Nutriente</span>
             <div className="col-dose"><span className="header-title">Dose elementar <HelpIcon helpKey="dose_tab" /></span><span className="header-unit">[kg/ha]</span></div>
@@ -437,37 +394,6 @@ export default function StepNutrients(props: Props) {
             </>
           )}
         </>
-      )}
-
-      {fertOpen && (
-        <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="fert-title">
-          <div className="modal-card fert-modal-card">
-            <h3 className="fert-modal-title" id="fert-title">Carregar Fertilizante Comercial</h3>
-            <p className="fert-modal-sub">
-              Selecione o fertilizante e a dose bruta comercial. O sistema calculará e preencherá
-              automaticamente as doses elementares de cada nutriente.
-            </p>
-            <div className="form-row">
-              <Field label="Fertilizante Comercial">
-                <select value={fertKey} onChange={(e) => setFertKey(e.target.value)}>
-                  {catalog.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
-                </select>
-              </Field>
-            </div>
-            <div className="form-row">
-              <Field label="Dose Bruta de Produto Comercial [kg/ha]">
-                <input value={grossDose} onChange={(e) => setGrossDose(e.target.value)} inputMode="decimal" />
-              </Field>
-            </div>
-            {fertError && <p className="error-text">{fertError}</p>}
-            <div className="modal-actions">
-              <button type="button" className="btn-modal-cancel" onClick={() => setFertOpen(false)}>Cancelar</button>
-              <button type="button" className="btn-modal-confirm" onClick={applyFertilizer}>
-                Confirmar
-              </button>
-            </div>
-          </div>
-        </div>
       )}
     </>
   );
