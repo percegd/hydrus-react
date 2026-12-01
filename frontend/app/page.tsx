@@ -84,7 +84,6 @@ const DEFAULTS = {
   waterOnly: false,
   analysisStart: "1",
   analysisEnd: "365",
-  printDays: "55, 128, 237, 365",
   rows: DEFAULT_ROWS,
   placement: "surface",
   releaseType: "immediate",
@@ -207,7 +206,7 @@ export default function Home() {
   const [growingRoot, setGrowingRoot] = useState(false);
   const [bareAfterHarvest, setBareAfterHarvest] = useState(false);
   const [obsDepths, setObsDepths] = useState("10, 20, 30, 50");
-  const [printDaysLamina, setPrintDaysLamina] = useState("");
+  const [printDaysLamina, setPrintDaysLamina] = useState(() => autoLaminaPrintDays(7));
   const [cropPreview, setCropPreview] = useState<{ active_day1?: boolean; kcb_day1?: number | null; ke_day1?: number | null; et_varies?: boolean } | null>(null);
   const [depthCm, setDepthCm] = useState(DEFAULTS.depthCm);
   const [rootDepthCm, setRootDepthCm] = useState(DEFAULTS.rootDepthCm);
@@ -241,7 +240,11 @@ export default function Home() {
   const [analysisEnd, setAnalysisEnd] = useState(DEFAULTS.analysisEnd);
   const [periodStartYear, setPeriodStartYear] = useState("1");
   const [periodEndYear, setPeriodEndYear] = useState("1");
-  const [printDays, setPrintDays] = useState(DEFAULTS.printDays);
+  const [printDays, setPrintDays] = useState(() =>
+    autoSeriesPrintDays(periodDuration({ year: 1, doy: 1 }, { year: 1, doy: 365 })),
+  );
+  const [seriesPrintEdited, setSeriesPrintEdited] = useState(false);
+  const [laminaPrintEdited, setLaminaPrintEdited] = useState(false);
   const [rows, setRows] = useState<NutrientRow[]>(() => withLiteratureKd(DEFAULTS.rows.map((r) => ({ ...r })), DEFAULTS.soil));
   const [releaseType, setReleaseType] = useState(DEFAULTS.releaseType);
   const [releaseDays, setReleaseDays] = useState(DEFAULTS.releaseDays);
@@ -285,22 +288,35 @@ export default function Home() {
     }
   }
 
-  const seriesPrintAuto = useRef(DEFAULTS.printDays);
-  const laminaPrintAuto = useRef("");
+  const seriesAutoPrint = autoSeriesPrintDays(periodDuration(
+    { year: Math.round(Number(periodStartYear) || 1), doy: Math.round(Number(analysisStart) || 1) },
+    { year: Math.round(Number(periodEndYear) || 1), doy: Math.round(Number(analysisEnd) || 365) },
+  ));
+  const laminaDuration = Number(String(days).replace(",", "."));
+  const laminaAutoPrint = autoLaminaPrintDays(Number.isFinite(laminaDuration) && laminaDuration > 0 ? laminaDuration : 0);
   useEffect(() => {
-    const start: CalendarPoint = { year: Math.round(num(periodStartYear, 1)), doy: Math.round(num(analysisStart, 1)) };
-    const end: CalendarPoint = { year: Math.round(num(periodEndYear, 1)), doy: Math.round(num(analysisEnd, 365)) };
-    const next = autoSeriesPrintDays(periodDuration(start, end));
-    const previousAuto = seriesPrintAuto.current;
-    seriesPrintAuto.current = next;
-    setPrintDays((prev) => (prev.trim() === previousAuto ? next : prev));
-  }, [analysisStart, analysisEnd, periodStartYear, periodEndYear]);
+    if (!seriesPrintEdited) setPrintDays(seriesAutoPrint);
+  }, [seriesAutoPrint, seriesPrintEdited]);
   useEffect(() => {
-    const next = autoLaminaPrintDays(num(days, 7));
-    const previousAuto = laminaPrintAuto.current;
-    laminaPrintAuto.current = next;
-    setPrintDaysLamina((prev) => (prev.trim() === previousAuto ? next : prev));
-  }, [days]);
+    if (!laminaPrintEdited) setPrintDaysLamina(laminaAutoPrint);
+  }, [laminaAutoPrint, laminaPrintEdited]);
+
+  function editSeriesPrintDays(value: string) {
+    setSeriesPrintEdited(true);
+    setPrintDays(value);
+  }
+  function restoreSeriesPrintDays() {
+    setSeriesPrintEdited(false);
+    setPrintDays(seriesAutoPrint);
+  }
+  function editLaminaPrintDays(value: string) {
+    setLaminaPrintEdited(true);
+    setPrintDaysLamina(value);
+  }
+  function restoreLaminaPrintDays() {
+    setLaminaPrintEdited(false);
+    setPrintDaysLamina(laminaAutoPrint);
+  }
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -1165,9 +1181,13 @@ export default function Home() {
                 endYear={periodEndYear}
                 setEndYear={setPeriodEndYear}
                 printDays={printDays}
-                setPrintDays={setPrintDays}
+                setPrintDays={editSeriesPrintDays}
+                printDaysEdited={seriesPrintEdited}
+                restorePrintDays={restoreSeriesPrintDays}
                 printDaysLamina={printDaysLamina}
-                setPrintDaysLamina={setPrintDaysLamina}
+                setPrintDaysLamina={editLaminaPrintDays}
+                printDaysLaminaEdited={laminaPrintEdited}
+                restorePrintDaysLamina={restoreLaminaPrintDays}
                 obsDepths={obsDepths}
                 setObsDepths={setObsDepths}
                 timeUnit={timeUnit}

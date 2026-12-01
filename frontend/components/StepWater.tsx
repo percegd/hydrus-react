@@ -79,6 +79,8 @@ type Props = {
   setAppDay: (v: string) => void;
   printDaysLamina: string;
   setPrintDaysLamina: (v: string) => void;
+  printDaysLaminaEdited: boolean;
+  restorePrintDaysLamina: () => void;
   obsDepths: string;
   setObsDepths: (v: string) => void;
   useDualKc: boolean;
@@ -96,6 +98,8 @@ type Props = {
   setEndYear: (v: string) => void;
   printDays: string;
   setPrintDays: (v: string) => void;
+  printDaysEdited: boolean;
+  restorePrintDays: () => void;
   timeUnit: string;
   setTimeUnit: (v: string) => void;
   topBc: string;
@@ -113,6 +117,40 @@ type Props = {
   icKind: string;
   setIcKind: (v: string) => void;
 };
+
+const PRINT_DAYS_NOTE = "Dias da simulação em que os perfis de umidade e concentração são desenhados nos gráficos. Preenchido automaticamente conforme o período.";
+
+function PrintDaysField({
+  label,
+  value,
+  onChange,
+  edited,
+  onRestore,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  edited: boolean;
+  onRestore: () => void;
+}) {
+  const inputId = label.includes("[") ? "print-days-lamina" : "print-days-series";
+  const noteId = `${inputId}-note`;
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={inputId}>
+        <span className="field-label-row">
+          {label}
+          <HelpIcon helpKey="print_days" />
+        </span>
+      </label>
+      <input id={inputId} aria-describedby={noteId} value={value} onChange={(e) => onChange(e.target.value)} />
+      <p id={noteId} className="print-days-note">{PRINT_DAYS_NOTE}</p>
+      {edited && (
+        <button type="button" className="text-action" onClick={onRestore}>Restaurar padrão</button>
+      )}
+    </div>
+  );
+}
 
 function Field({ label, children, helpKey }: { label: string; children: React.ReactNode; helpKey?: string }) {
   return (
@@ -378,10 +416,10 @@ export default function StepWater(props: Props) {
     days, setDays, rainMode, setRainMode, rainMm, setRainMm, moisture, setMoisture, et0, setEt0,
     hasCrop, cropKc, cropHeightM, seasonalMoisture, setSeasonalMoisture, advEt, setAdvEt, evap, setEvap, transp, setTransp,
     climateRows, setClimateRows, hubKey, setHubKey, setHubLabel, hubScenario, setHubScenario,
-    appDay, setAppDay, printDaysLamina, setPrintDaysLamina, obsDepths, setObsDepths,
+    appDay, setAppDay, printDaysLamina, setPrintDaysLamina, printDaysLaminaEdited, restorePrintDaysLamina, obsDepths, setObsDepths,
     useDualKc, activeDay1, kcbDay1, keDay1, etVaries,
     analysisStart, setAnalysisStart, analysisEnd, setAnalysisEnd,
-    startYear, setStartYear, endYear, setEndYear, printDays, setPrintDays,
+    startYear, setStartYear, endYear, setEndYear, printDays, setPrintDays, printDaysEdited, restorePrintDays,
     timeUnit, setTimeUnit, topBc, setTopBc, hTop, setHTop, fluxTop, setFluxTop,
     icMode, setIcMode, hInit, setHInit, icTable, setIcTable, icKind, setIcKind,
   } = props;
@@ -626,10 +664,14 @@ export default function StepWater(props: Props) {
           </details>
           <details className="advanced-block">
             <summary>Opções dos gráficos</summary>
-            <div className="form-row">
-              <Field label={`Dias de leitura [${timeWord}]`} helpKey="print_days">
-                <input value={printDaysLamina} onChange={(e) => setPrintDaysLamina(e.target.value)} placeholder="marcos da duração" />
-              </Field>
+            <div className="form-row" style={{ alignItems: "flex-start" }}>
+              <PrintDaysField
+                label={`Dias de leitura [${timeWord}]`}
+                value={printDaysLamina}
+                onChange={setPrintDaysLamina}
+                edited={printDaysLaminaEdited}
+                onRestore={restorePrintDaysLamina}
+              />
               <Field label="Profundidades acompanhadas nos gráficos (cm)" helpKey="obs_depths">
                 <input value={obsDepths} onChange={(e) => setObsDepths(e.target.value)} placeholder="10, 20, 30, 50" />
               </Field>
@@ -716,10 +758,14 @@ export default function StepWater(props: Props) {
           </div>
           <details className="advanced-block">
             <summary>Opções dos gráficos</summary>
-            <div className="form-row">
-              <Field label="Dias de leitura" helpKey="print_days">
-                <input value={printDays} onChange={(e) => setPrintDays(e.target.value)} placeholder="marcos do período" />
-              </Field>
+            <div className="form-row" style={{ alignItems: "flex-start" }}>
+              <PrintDaysField
+                label="Dias de leitura"
+                value={printDays}
+                onChange={setPrintDays}
+                edited={printDaysEdited}
+                onRestore={restorePrintDays}
+              />
               <Field label="Profundidades acompanhadas nos gráficos (cm)" helpKey="obs_depths">
                 <input value={obsDepths} onChange={(e) => setObsDepths(e.target.value)} placeholder="10, 20, 30, 50" />
               </Field>

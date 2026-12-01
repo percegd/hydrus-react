@@ -235,6 +235,16 @@ def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
     assert "de ${year}" not in period
     assert "do ano ${point.year}" in period
     assert "Período da simulação" in water
+    assert "Restaurar padrão" in water
+    assert "perfis de umidade e concentração são desenhados nos gráficos" in water
+    assert "marcos do período" not in water
+    assert "marcos da duração" not in water
+    help_text = (_ROOT / "frontend/lib/fieldHelp.ts").read_text(encoding="utf-8")
+    assert "Edite só para marcar outros dias" not in help_text
+    assert "Preenchido automaticamente conforme o período" in help_text
+    assert "autoLaminaPrintDays(7)" in page
+    assert "autoSeriesPrintDays(periodDuration({ year: 1, doy: 1 }, { year: 1, doy: 365 }))" in page
+    assert '[printDaysLamina, setPrintDaysLamina] = useState("")' not in page
     assert "Profundidades acompanhadas nos gráficos (cm)" in water
     assert "Início da janela de análise" not in water
     assert "Nós de observação" not in water

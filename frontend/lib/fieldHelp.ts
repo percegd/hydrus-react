@@ -225,8 +225,8 @@ export const FIELD_HELP: Record<string, HelpText> = {
   "print_days": {
     title: "Dias de leitura",
     unit: "[dias]",
-    what: "Dias em que os gráficos fotografam o perfil. Não entra no cálculo do balanço.",
-    simulation: "Acompanha o período escolhido. Edite só para marcar outros dias.",
+    what: "Dias da simulação em que os perfis de umidade e concentração são desenhados nos gráficos. Não entra no cálculo do balanço.",
+    simulation: "Preenchido automaticamente conforme o período. Se você alterar, o valor fica o seu até restaurar o padrão.",
   },
   "sim_period": {
     title: "Período da simulação",
