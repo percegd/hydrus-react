@@ -232,7 +232,11 @@ def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
     period = (_ROOT / "frontend/lib/resultPeriod.ts").read_text(encoding="utf-8")
     assert "Resultados de ${span}" in period
     assert "1º ${MONTHS[i]}" in period
-    assert 'return year ? `${dates} de ${year}` : dates' in period
+    assert "de ${year}" not in period
+    assert "Período da simulação" in water
+    assert "Profundidades acompanhadas nos gráficos (cm)" in water
+    assert "Início da janela de análise" not in water
+    assert "Nós de observação" not in water
     assert "Ainda no solo ao final" not in results
     assert "Erro de massa" not in results
     assert "Pico no perfil" not in results

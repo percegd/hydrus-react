@@ -10,7 +10,7 @@ import StepWater, { type RainMode } from "../components/StepWater";
 import WizardProgress from "../components/WizardProgress";
 import { ApiError, getExcelBlob, getGraphsBlob, getHydrusBlob, getJob, getReport, getSteps, postJob, type ClimateRow, type Crop, type SimulateResponse, type Soil } from "../lib/api";
 import { CROPS, DEFAULT_HUB_KEY, DEFAULT_SCENARIO, DEFAULT_SOIL_KEY, HUBS, SOILS, climateSeries, kdInfoFor } from "../lib/catalogs";
-import { buildResultPeriod, type ResultPeriod } from "../lib/resultPeriod";
+import { autoLaminaPrintDays, autoSeriesPrintDays, buildResultPeriod, seriesWindowIssue, type ResultPeriod } from "../lib/resultPeriod";
 import { formatCatalog, soilHydraulicIssues, valueDiffers } from "../lib/soilForm";
 
 const STEP_TITLES = [
@@ -270,6 +270,21 @@ export default function Home() {
       safetyTimer.current = null;
     }
   }
+
+  const seriesPrintAuto = useRef(DEFAULTS.printDays);
+  const laminaPrintAuto = useRef("");
+  useEffect(() => {
+    const next = autoSeriesPrintDays(num(analysisStart, 1), num(analysisEnd, 365));
+    const previousAuto = seriesPrintAuto.current;
+    seriesPrintAuto.current = next;
+    setPrintDays((prev) => (prev.trim() === previousAuto ? next : prev));
+  }, [analysisStart, analysisEnd]);
+  useEffect(() => {
+    const next = autoLaminaPrintDays(num(days, 7));
+    const previousAuto = laminaPrintAuto.current;
+    laminaPrintAuto.current = next;
+    setPrintDaysLamina((prev) => (prev.trim() === previousAuto ? next : prev));
+  }, [days]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -531,6 +546,11 @@ export default function Home() {
       if (rainMode === "hub" || rainMode === "upload") {
         analysis_start_day = Math.round(num(analysisStart, 1));
         analysis_end_day = Math.round(num(analysisEnd, 365));
+        const periodIssue = seriesWindowIssue(analysis_start_day, analysis_end_day, climateRows.length);
+        if (periodIssue) {
+          openValidation([`Período da simulação: ${periodIssue}`]);
+          return;
+        }
       }
       if (!dayRaw) {
         print_days = undefined;
@@ -542,7 +562,6 @@ export default function Home() {
     const appliedTotal = rain_series ? rain_series.reduce((a, b) => a + b, 0) : num(rainMm, 0);
     setAppliedMm(appliedTotal);
     const seriesMode = rainMode === "hub" || rainMode === "upload";
-    const observedYear = rainMode === "hub" ? (climateSeries(hubKey, hubScenario)?.year ?? null) : null;
     setResultPeriod(buildResultPeriod({
       series: seriesMode,
       seriesLength: seriesMode ? climateRows.length : 0,
@@ -550,7 +569,6 @@ export default function Home() {
       analysisEnd: analysis_end_day,
       laminaDuration: total_days,
       timeUnit: seriesMode ? "days" : timeUnit,
-      year: observedYear,
       applicationDay: waterOnly ? null : num(appDayEff, 0),
     }));
     // Permanece no Passo 3 com overlay de tela cheia até o job concluir.
