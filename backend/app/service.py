@@ -109,7 +109,12 @@ def _effective_dose(req: SimulateRequest, results, symbol: str, table_dose: floa
     os % do solver são relativos a essa massa aplicada (nutrient_results[sym]["applied_kg_ha"]).
     Nos demais modos, a dose da tabela.
     """
-    _has_inlet = getattr(req, "inlet_conc", None) is not None and float(getattr(req, "inlet_conc", 0.0) or 0.0) > 0
+    _has_inlet = any(
+        getattr(s, "symbol", None) == symbol
+        and getattr(s, "inlet_conc", None) is not None
+        and float(getattr(s, "inlet_conc", 0.0) or 0.0) > 0
+        for s in (req.solutes or [])
+    )
     if _is_fertigation(req) or _has_inlet:
         try:
             d = (getattr(results, "nutrient_results", {}) or {}).get(symbol) or {}
@@ -1210,7 +1215,9 @@ def _balances(req: SimulateRequest, results) -> list[SoluteBalance]:
                 mass_closure_pct=_f(d, "mass_closure_pct"),
                 uptake_cap_kg_ha=_up_cap,
                 uptake_capped=bool(d.get("uptake_capped", False)),
-                fertigation_c0_mg_l=(_cap_c0 if is_fert else None),
+                fertigation_c0_mg_l=(
+                    _cap_c0 if (is_fert or (getattr(s, "inlet_conc", None) is not None and float(s.inlet_conc) > 0)) else None
+                ),
             )
         )
     return out
@@ -1280,7 +1287,7 @@ def _water_balance(req: SimulateRequest, results, total_rain: float, total_days:
     is_seasonal = _is_seasonal(req)
     if is_seasonal:
         try:
-            full_year = float(total_days) >= 360
+            full_year = 360.0 <= float(total_days) <= 366.0
         except (TypeError, ValueError):
             full_year = False
         applied_label = "Chuva Anual Total" if full_year else "Chuva no Período"
@@ -2086,7 +2093,7 @@ def _sim_params(req: SimulateRequest, results, soil, crop, root_depth: float, to
     _print_days_eff = _effective_print_days(req, total_days, _sw, _ew)
     _n_win = int(float(total_days))
     # Rótulo da janela como no Gradio sazonal (sw/ew efetivos vs ano cheio).
-    _win_txt = f"{_sw}–{_ew}" if (_sw > 1 or _ew < 365) else "ano cheio (1–365)"
+    _win_txt = "ano cheio (1–365)" if (_sw == 1 and 360 <= _ew <= 366) else f"{_sw}–{_ew}"
     _pmode = (req.placement.mode or "surface")
     _ptop, _pbot = float(req.placement.z_top_cm), float(req.placement.z_bottom_cm)
     if _pmode == "furrow":
@@ -2109,8 +2116,8 @@ def _sim_params(req: SimulateRequest, results, soil, crop, root_depth: float, to
     else:
         _et0_mean = float(req.et0_mm_day)
     try:
-        _evap_day = float(getattr(results, "evap_cum_cm", 0.0) or 0.0) * 10.0 / max(float(total_days), 1.0)
-        _transp_day = float(getattr(results, "transp_cum_cm", 0.0) or 0.0) * 10.0 / max(float(total_days), 1.0)
+        _evap_day = float(getattr(results, "evap_cum_cm", 0.0) or 0.0) * 10.0 / max(float(total_days), 1e-9)
+        _transp_day = float(getattr(results, "transp_cum_cm", 0.0) or 0.0) * 10.0 / max(float(total_days), 1e-9)
     except (TypeError, ValueError):
         _evap_day, _transp_day = 0.0, 0.0
     rel_type = ((first.release_type if first is not None else None) or "immediate")
@@ -2343,8 +2350,8 @@ def _report_hydro(req: SimulateRequest, results, total_days: float) -> tuple[flo
     except (TypeError, ValueError):
         runoff = 0.0
     try:
-        evap_day = float(getattr(results, "evap_cum_cm", 0.0) or 0.0) * 10.0 / max(float(total_days), 1.0)
-        transp_day = float(getattr(results, "transp_cum_cm", 0.0) or 0.0) * 10.0 / max(float(total_days), 1.0)
+        evap_day = float(getattr(results, "evap_cum_cm", 0.0) or 0.0) * 10.0 / max(float(total_days), 1e-9)
+        transp_day = float(getattr(results, "transp_cum_cm", 0.0) or 0.0) * 10.0 / max(float(total_days), 1e-9)
     except (TypeError, ValueError):
         evap_day, transp_day = 0.0, 0.0
     if req.et0_series:
@@ -2385,7 +2392,7 @@ def _seasonal_solute_report(req: SimulateRequest, results, soil, crop, root_dept
         _sw, _ew = 1, int(float(total_days))
         _full_len = int(float(total_days))
     _n_win = int(float(total_days))
-    _win_txt = f"{_sw}–{_ew}" if (_sw > 1 or _ew < 365) else "ano cheio (1–365)"
+    _win_txt = "ano cheio (1–365)" if (_sw == 1 and 360 <= _ew <= 366) else f"{_sw}–{_ew}"
     _base_source = getattr(req, "series_source_label", None) or "Série climática do polo (NASA POWER)"
     if (_sw > 1 or _ew < _full_len):
         source_label = f"{_base_source} (janela de análise: dias {_sw}–{_ew})"
@@ -2693,7 +2700,7 @@ def build_report(req: SimulateRequest, results, soil, crop, root_depth: float,
             else:
                 _sw_r, _ew_r = 1, int(float(total_days))
             _n_win_r = int(float(total_days))
-            _win_txt_r = f"{_sw_r}–{_ew_r}" if (_sw_r > 1 or _ew_r < 365) else "ano cheio (1–365)"
+            _win_txt_r = "ano cheio (1–365)" if (_sw_r == 1 and 360 <= _ew_r <= 366) else f"{_sw_r}–{_ew_r}"
             _full_len = len(req.rain_series) if req.rain_series else _n_win_r
             _win_suffix = (
                 f" (janela de análise: dias {_sw_r}–{_ew_r})"
@@ -2707,6 +2714,8 @@ def build_report(req: SimulateRequest, results, soil, crop, root_depth: float,
                 drainage_mm=float(params["drainage_mm"]), runoff_mm=float(runoff),
                 storage_mm=float(storage),
                 obs_depths_cm=list(getattr(results, "obs_depths_cm", []) or []),
+                evap_mm=float(params.get("evap_mm", 0.0) or 0.0),
+                transp_mm=float(params.get("transp_mm", 0.0) or 0.0),
             )
         else:
             z = getattr(results, "z", [0.0])
@@ -2792,6 +2801,8 @@ def build_report(req: SimulateRequest, results, soil, crop, root_depth: float,
         transp_mm_day=float(transp_day),
         et0_mm_day=float(et0_mean),
         is_fertigation=bool(_is_fertigation(req)),
+        has_crop=(crop is not None),
+        uptake_cap=bool(getattr(req, "uptake_cap", False)),
     )
     if _is_fertigation(req):
         try:

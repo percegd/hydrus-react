@@ -76,7 +76,7 @@ export const FIELD_HELP: Record<string, HelpText> = {
     title: "Profundidade radicular",
     unit: "[cm]",
     what: "Até onde as raízes buscam água e nutriente.",
-    simulation: "Delimita a zona de absorção: o que passa dela conta como perdido (lixiviado) no balanço e no selo de risco.",
+    simulation: "Delimita a zona de absorção: o balanço separa o que permanece na zona radicular, o que desce abaixo da raiz no perfil e o que sai pelo fundo.",
   },
   "kc": {
     title: "Coeficiente de cultura (Kc)",
@@ -207,19 +207,19 @@ export const FIELD_HELP: Record<string, HelpText> = {
   "evap": {
     title: "Evaporação do solo",
     unit: "[mm/dia]",
-    what: "Água que sai direto do solo nu (0 = derivada de ET0 pelo Kc dual FAO-56: Ep = Ke·ET0).",
+    what: "Água que sai direto do solo nu (0 = calculada automaticamente a partir de ET0).",
     simulation: "Compõe a saída de água no balanço; em solo nu é a principal perda junto da drenagem.",
   },
   "transp": {
     title: "Transpiração",
     unit: "[mm/dia]",
-    what: "Água puxada pelas raízes (0 = derivada de ET0 pelo Kc dual FAO-56: Tp = Kcb·ET0, cap. 7).",
+    what: "Água puxada pelas raízes (0 = calculada automaticamente a partir de ET0 e Kc/Kcb).",
     simulation: "É o motor do uptake: sem transpiração, a planta não absorve nutriente no modelo.",
   },
   "app_day": {
     title: "Dia da aplicação do fertilizante",
-    unit: "[1–365]",
-    what: "Em que dia do ano a adubação é feita na série climática.",
+    unit: "[dias]",
+    what: "Em que dia a adubação é aplicada (0 = início da simulação; na série climática, dia do ano de 1 a 365).",
     simulation: "Troca o 'quando': chuva antes da data lava solo sem adubo; chuva depois move o nutriente recém-aplicado.",
   },
   "print_days": {

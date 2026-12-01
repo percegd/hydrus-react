@@ -392,6 +392,15 @@ export default function Home() {
     setVgL(formatCatalog(found.l ?? 0.5, 2));
   }
 
+  function handleDepthChange(nextDepth: string) {
+    const prevDefault = defaultDispForDepth(depthCm);
+    const nextDefault = defaultDispForDepth(nextDepth);
+    setDepthCm(nextDepth);
+    if (nextDefault !== prevDefault) {
+      setRows((rs) => rs.map((r) => (r.disp === prevDefault ? { ...r, disp: nextDefault } : r)));
+    }
+  }
+
   function pickSoil(key: string) {
     setSoil(key);
     const found = soils.find((s) => s.key === key);
@@ -558,7 +567,7 @@ export default function Home() {
     } catch (e) { openValidation([String((e as Error).message || e)]); return; }
     const depthVal = num(depthCm, 200);
     const dispDefault = depthVal / 10;
-    const relType = releaseType === "controlled" ? "controlled" : "immediate";
+    const relType = placement === "fertigation" ? "immediate" : (releaseType === "controlled" ? "controlled" : "immediate");
     const relDays = num(releaseDays, 60);
     const unnamedCustom = !waterOnly && rows.some((r) => r.custom && r.active && !String(r.name).trim());
     if (unnamedCustom) { openValidation(["Outro soluto: informe o nome/símbolo da espécie (ex: Br⁻, Cl⁻, Atrazina) ou desmarque a linha."]); return; }
@@ -679,6 +688,12 @@ export default function Home() {
     }
     try {
       const stageArr = isCom ? stageLengths.map((s) => numOrNull(s)).filter((v): v is number => v !== null) : [];
+      if (isCom && stageArr.length > 0 && stageArr.length < 4) {
+        stopPolling();
+        setJobState("");
+        openValidation(["Durações dos estádios: preencha os 4 valores (Lini, Ldev, Lmid, Lfim) ou deixe todos em branco para usar o banco."]);
+        return;
+      }
       const catalog = soils.find((s) => s.key === soil);
       const soilOverridePayload = (() => {
         if (!catalog) return null;
@@ -980,10 +995,16 @@ export default function Home() {
     return [sym, { kd: r.kd, residual: r.res }];
   }));
   const previewStageArr = stageLengths.map((s) => { const v = parseFloat(String(s).replace(",", ".")); return Number.isFinite(v) ? v : null; }).filter((v): v is number => v !== null);
+  const previewTotalDays = (rainMode === "hub" || rainMode === "upload")
+    ? Math.max(1, periodDuration(
+      { year: Math.round(num(periodStartYear, 1)), doy: Math.round(num(analysisStart, 1)) },
+      { year: Math.round(num(periodEndYear, 1)), doy: Math.round(num(analysisEnd, 365)) },
+    ))
+    : num(days, 7);
   const previewBody: Record<string, unknown> = {
     soil_key: soil, crop_key: isCom ? crop : null, crop_name: isCom ? (cropName.trim() || null) : null,
     kc: isCom ? numOrNull(cropKc) : null, root_depth_cm: isCom ? num(rootDepthCm, cropEntry?.root_depth_cm ?? 35) : null,
-    depth_cm: num(depthCm, 200), total_days: num(days, 7),
+    depth_cm: num(depthCm, 200), total_days: previewTotalDays,
     crop_start_mode: isCom ? cropStartMode || null : null,
     crop_age_dap: isCom && cropAgeDap.trim() !== "" ? num(cropAgeDap, 0) : null,
     planting_day: isCom && plantingDay.trim() !== "" ? Math.round(num(plantingDay, 0)) : null,
@@ -1047,7 +1068,7 @@ export default function Home() {
                 cropH4={cropH4}
                 setCropH4={setCropH4}
                 depthCm={depthCm}
-                setDepthCm={setDepthCm}
+                setDepthCm={handleDepthChange}
                 dzCm={dzCm}
                 setDzCm={setDzCm}
                 rootDepthCm={rootDepthCm}

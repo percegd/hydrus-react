@@ -107,6 +107,8 @@ def seasonal_water_only_report(
     runoff_mm: float,
     storage_mm: float,
     obs_depths_cm,
+    evap_mm: float | None = None,
+    transp_mm: float | None = None,
 ) -> str:
     """Ramo série do laudo só-água do Gradio (Fluxo de Água / janela)."""
     crop_txt = (
@@ -114,6 +116,17 @@ def seasonal_water_only_report(
         if crop is not None
         else "Perfil de solo nu (sem cultura)"
     )
+    et_lines = ""
+    if evap_mm is not None or transp_mm is not None:
+        e_val = float(evap_mm or 0.0)
+        t_val = float(transp_mm or 0.0)
+        if crop is not None:
+            et_lines = (
+                f"* **Evapotranspiração real (E+T):** **{e_val + t_val:.1f} mm** "
+                f"(E {e_val:.1f} + T {t_val:.1f} mm)\n"
+            )
+        else:
+            et_lines = f"* **Evaporação do solo (E):** **{e_val:.1f} mm**\n"
     return (
         "### Laudo de Simulação — Fluxo de Água (Somente Água)\n"
         "**Modo:** sem transporte de solutos — apenas a equação de Richards com evaporação do solo\n"
@@ -127,6 +140,7 @@ def seasonal_water_only_report(
         f"* **Domínio do perfil:** **0 a {float(prof_depth):.0f} cm**\n\n"
         "#### 2. Balanço Hídrico do Período\n"
         f"* **Entrada (precipitação):** **{float(total_rain):.1f} mm**\n"
+        f"{et_lines}"
         f"* **Drenagem profunda acumulada:** **{float(drainage_mm):.1f} mm**\n"
         f"* **Escoamento superficial:** **{float(runoff_mm):.1f} mm**\n"
         f"* **Δ Armazenamento no perfil (θfinal−θinicial):** **{float(storage_mm):+.1f} mm**\n"

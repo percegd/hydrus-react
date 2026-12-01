@@ -173,14 +173,16 @@ export default function Results(props: Props) {
       const verb = resKg > 0.005 ? "que entraram" : s.is_fertigation ? "injetados" : "aplicados";
       const appliedWhen = period ? applicationClause(period) : "";
       const verbText = appliedWhen && verb === "que entraram" ? `${verb}, com aplicação${appliedWhen}` : `${verb}${appliedWhen}`;
+      const showRootSplit = hasCrop && rootDepth > 0 && rootDepth < zmax - 0.5;
+      const rootCm = Math.round(rootDepth);
       const clauses = [
-        `${brFlex(profileKg)} ficaram no solo`,
-        `${brFlex(bottomKg)} foram lixiviados`,
+        `${brFlex(profileKg)} kg/ha ficaram no solo`,
+        `${brFlex(bottomKg)} kg/ha foram lixiviados no fundo`,
       ];
-      if (hasCrop && s.uptaken_pct > 0.05) clauses.push(`${brFlex(uptKg)} foram absorvidos`);
-      if ((s.capsule_pct ?? 0) > 0.05) clauses.push(`${brFlex(capKg)} continuam no grânulo`);
+      if (hasCrop && s.uptaken_pct > 0.05) clauses.push(`${brFlex(uptKg)} kg/ha foram absorvidos`);
+      if ((s.capsule_pct ?? 0) > 0.05) clauses.push(`${brFlex(capKg)} kg/ha continuam no grânulo`);
       const joined = clauses.length === 2
-        ? `${clauses[0]}, ${clauses[1]}`
+        ? `${clauses[0]} e ${clauses[1]}`
         : `${clauses.slice(0, -1).join(", ")} e ${clauses[clauses.length - 1]}`;
       const rows: { key: string; label: string; value: string; color: string }[] = [
         {
@@ -191,11 +193,25 @@ export default function Results(props: Props) {
             : `${brFlex(inputKg)} kg/ha · ${br(100, 1)}%`,
           color: "transparent",
         },
-        { key: "soil", label: `Ficou no solo ao final (0–${depthCm} cm)`, value: amount(profileKg, profilePct), color: fg },
-        { key: "leach", label: `Lixiviado acumulado (abaixo de ${depthCm} cm)`, value: amount(bottomKg, s.bottom_pct), color: "#c2410c" },
+        ...(showRootSplit
+          ? [
+              { key: "root", label: `Retido na zona radicular (0–${rootCm} cm)`, value: amount(retainedKg, s.retained_root_pct), color: fg },
+              { key: "below", label: `Abaixo da raiz no perfil (${rootCm}–${depthCm} cm)`, value: amount(belowKg, s.below_profile_pct), color: "#d97706" },
+            ]
+          : [
+              { key: "soil", label: `Ficou no solo ao final (0–${depthCm} cm)`, value: amount(profileKg, profilePct), color: fg },
+            ]),
+        { key: "leach", label: `Lixiviado no fundo (abaixo de ${depthCm} cm)`, value: amount(bottomKg, s.bottom_pct), color: "#c2410c" },
       ];
       const bar: { key: string; pct: number; color: string }[] = [
-        { key: "soil", pct: profilePct, color: fg },
+        ...(showRootSplit
+          ? [
+              { key: "root", pct: s.retained_root_pct, color: fg },
+              { key: "below", pct: s.below_profile_pct, color: "#d97706" },
+            ]
+          : [
+              { key: "soil", pct: profilePct, color: fg },
+            ]),
         { key: "leach", pct: s.bottom_pct, color: "#c2410c" },
       ];
       if (hasCrop) {
@@ -484,7 +500,7 @@ export default function Results(props: Props) {
 
           {done && (
             <div className="graph-download-actions-row">
-              <button className="btn-download-action" onClick={onDownloadGraphs}>Baixar Gráficos (PNG) ⤓</button>
+              <button className="btn-download-action" onClick={onDownloadGraphs}>Baixar Gráficos (.ZIP) ⤓</button>
               <button className="btn-download-action" onClick={onDownloadExcel}>Baixar Dados do Perfil (.XLSX) ⤓</button>
               <button className="btn-download-action" onClick={onDownloadHydrus}>Baixar projeto HYDRUS-1D ⤓</button>
             </div>

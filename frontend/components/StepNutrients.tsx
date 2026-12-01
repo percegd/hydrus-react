@@ -373,37 +373,6 @@ export default function StepNutrients(props: Props) {
             <p className="ext-warn">Preencher a concentração substitui a dose do fertilizante para todos os nutrientes.</p>
           </details>
 
-          <div className="step-section-title"><span className="help-section-title">Liberação do fertilizante <HelpIcon helpKey="release_type" /></span></div>
-          <div className="seg-grid" role="radiogroup" aria-label="Liberação do fertilizante" style={{ marginTop: 10 }}>
-            <label className={`seg-option${!isControlled ? " selected" : ""}`}>
-              <input
-                type="radio"
-                name="release-type"
-                value="immediate"
-                checked={!isControlled}
-                onChange={() => setReleaseType("immediate")}
-              />
-              Convencional (Solubilização Instantânea)
-            </label>
-            <label className={`seg-option${isControlled ? " selected" : ""}`}>
-              <input
-                type="radio"
-                name="release-type"
-                value="controlled"
-                checked={isControlled}
-                onChange={() => setReleaseType("controlled")}
-              />
-              Liberação Controlada / Lenta
-            </label>
-          </div>
-          {isControlled && (
-            <div className="form-row" style={{ marginTop: 8 }}>
-              <Field label="Duração da liberação [dias]" helpKey="release_days">
-                <input value={releaseDays} onChange={(e) => setReleaseDays(e.target.value)} inputMode="decimal" />
-              </Field>
-            </div>
-          )}
-
           <div className="step-section-title"><span className="help-section-title">Posicionamento do adubo no solo <HelpIcon helpKey="placement_mode" /></span></div>
           <div className="seg-grid" role="radiogroup" aria-label="Posicionamento do adubo no solo" style={{ marginTop: 10 }}>
             {PLACEMENTS.map((p) => (
@@ -413,7 +382,10 @@ export default function StepNutrients(props: Props) {
                   name="placement-mode"
                   value={p.value}
                   checked={placement === p.value}
-                  onChange={() => setPlacement(p.value)}
+                  onChange={() => {
+                    setPlacement(p.value);
+                    if (p.value === "fertigation") setReleaseType("immediate");
+                  }}
                 />
                 {p.label}
               </label>
@@ -453,6 +425,41 @@ export default function StepNutrients(props: Props) {
             <div className="estimate-note" style={{ marginTop: 8 }}>
               <b>C₀ calculado por nutriente:</b> dose ÷ lâmina de água no período de injeção.
             </div>
+          )}
+
+          {placement !== "fertigation" && (
+            <>
+              <div className="step-section-title"><span className="help-section-title">Liberação do fertilizante <HelpIcon helpKey="release_type" /></span></div>
+              <div className="seg-grid" role="radiogroup" aria-label="Liberação do fertilizante" style={{ marginTop: 10 }}>
+                <label className={`seg-option${!isControlled ? " selected" : ""}`}>
+                  <input
+                    type="radio"
+                    name="release-type"
+                    value="immediate"
+                    checked={!isControlled}
+                    onChange={() => setReleaseType("immediate")}
+                  />
+                  Convencional (Solubilização Instantânea)
+                </label>
+                <label className={`seg-option${isControlled ? " selected" : ""}`}>
+                  <input
+                    type="radio"
+                    name="release-type"
+                    value="controlled"
+                    checked={isControlled}
+                    onChange={() => setReleaseType("controlled")}
+                  />
+                  Liberação Controlada / Lenta
+                </label>
+              </div>
+              {isControlled && (
+                <div className="form-row" style={{ marginTop: 8 }}>
+                  <Field label="Duração da liberação [dias]" helpKey="release_days">
+                    <input value={releaseDays} onChange={(e) => setReleaseDays(e.target.value)} inputMode="decimal" />
+                  </Field>
+                </div>
+              )}
+            </>
           )}
         </>
       )}

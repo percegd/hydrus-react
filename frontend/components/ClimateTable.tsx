@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { ClimateRow } from "../lib/api";
 
 type Props = {
@@ -22,10 +23,37 @@ function toNum(raw: string): number | null {
 }
 
 export default function ClimateTable({ rows, setRows, appDay, setAppDay, hideAppDay }: Props) {
+  const [draft, setDraft] = useState<{ key: string; value: string } | null>(null);
+
   function setCell(i: number, field: "rain_mm" | "et0_mm", raw: string) {
+    setDraft({ key: `${i}:${field}`, value: raw });
     const v = toNum(raw);
-    // Mantém o texto digitado válido; inválido (< 0 ou texto) zera o erro no envio.
     setRows(rows.map((r, j) => (j === i ? { ...r, [field]: v === null || Number.isNaN(v) ? NaN : v } : r)));
+  }
+
+  function handlePaste(i: number, field: "rain_mm" | "et0_mm", e: React.ClipboardEvent<HTMLInputElement>) {
+    const text = e.clipboardData.getData("text");
+    if (!text || (!text.includes("\n") && !text.includes("\t"))) return;
+    e.preventDefault();
+    const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter((l) => l.trim() !== "");
+    if (!lines.length) return;
+    const next = rows.map((r) => ({ ...r }));
+    for (let k = 0; k < lines.length && i + k < next.length; k++) {
+      const cols = lines[k].split("\t");
+      const v0 = toNum(cols[0] ?? "");
+      next[i + k][field] = v0 === null || Number.isNaN(v0) ? NaN : v0;
+      if (field === "rain_mm" && cols.length > 1) {
+        const v1 = toNum(cols[1] ?? "");
+        next[i + k].et0_mm = v1 === null || Number.isNaN(v1) ? NaN : v1;
+      }
+    }
+    setDraft(null);
+    setRows(next);
+  }
+
+  function cellVal(i: number, field: "rain_mm" | "et0_mm", numVal: number): string {
+    if (draft && draft.key === `${i}:${field}`) return draft.value;
+    return Number.isNaN(numVal) ? "" : String(numVal);
   }
 
   const totalRain = rows.reduce((a, r) => a + (Number.isFinite(r.rain_mm) ? r.rain_mm : 0), 0);
@@ -64,16 +92,20 @@ export default function ClimateTable({ rows, setRows, appDay, setAppDay, hideApp
                 <td>
                   <input
                     aria-label={`Chuva dia ${r.day}`}
-                    value={Number.isNaN(r.rain_mm) ? "" : String(r.rain_mm)}
+                    value={cellVal(i, "rain_mm", r.rain_mm)}
                     onChange={(e) => setCell(i, "rain_mm", e.target.value)}
+                    onBlur={() => setDraft(null)}
+                    onPaste={(e) => handlePaste(i, "rain_mm", e)}
                     inputMode="decimal"
                   />
                 </td>
                 <td>
                   <input
                     aria-label={`ET0 dia ${r.day}`}
-                    value={Number.isNaN(r.et0_mm) ? "" : String(r.et0_mm)}
+                    value={cellVal(i, "et0_mm", r.et0_mm)}
                     onChange={(e) => setCell(i, "et0_mm", e.target.value)}
+                    onBlur={() => setDraft(null)}
+                    onPaste={(e) => handlePaste(i, "et0_mm", e)}
                     inputMode="decimal"
                   />
                 </td>
@@ -82,9 +114,6 @@ export default function ClimateTable({ rows, setRows, appDay, setAppDay, hideApp
           </tbody>
         </table>
       </div>
-      <p className="hint-text">
-        Tabela editável (365 dias): edite células ou cole dados do Excel. A tabela é a fonte da série enviada para a simulação.
-      </p>
     </>
   );
 }

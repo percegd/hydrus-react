@@ -118,7 +118,7 @@ type Props = {
   setIcKind: (v: string) => void;
 };
 
-const PRINT_DAYS_NOTE = "Dias da simulação em que os perfis de umidade e concentração são desenhados nos gráficos. Preenchido automaticamente conforme o período.";
+const PRINT_DAYS_NOTE = "Instantes da simulação em que os perfis de umidade e concentração são desenhados nos gráficos. Preenchido automaticamente conforme o período.";
 
 function PrintDaysField({
   label,
@@ -603,11 +603,11 @@ export default function StepWater(props: Props) {
           )}
           {advEt && (
             <div className="form-row et-adv-inputs">
-              <Field label="Evaporação do solo [mm/dia] (0 = derivar de ET0 — Kc dual FAO-56)" helpKey="evap">
+              <Field label="Evaporação do solo [mm/dia] (0 = automático via ET0)" helpKey="evap">
                 <input value={evap} onChange={(e) => setEvap(e.target.value)} inputMode="decimal" />
               </Field>
               {hasCrop && (
-                <Field label="Transpiração [mm/dia] (0 = derivar de ET0 — Kc dual FAO-56)" helpKey="transp">
+                <Field label="Transpiração [mm/dia] (0 = automático via ET0)" helpKey="transp">
                   <input value={transp} onChange={(e) => setTransp(e.target.value)} inputMode="decimal" />
                 </Field>
               )}
@@ -666,7 +666,7 @@ export default function StepWater(props: Props) {
             <summary>Opções dos gráficos</summary>
             <div className="form-row" style={{ alignItems: "flex-start" }}>
               <PrintDaysField
-                label={`Dias de leitura [${timeWord}]`}
+                label={timeUnit === "days" ? "Dias de leitura [dias]" : `Tempos de leitura [${timeWord}]`}
                 value={printDaysLamina}
                 onChange={setPrintDaysLamina}
                 edited={printDaysLaminaEdited}

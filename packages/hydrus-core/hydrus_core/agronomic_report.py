@@ -301,6 +301,25 @@ SCOPE_NOTE = (
 )
 
 
+def _scope_note(has_crop: bool = True, uptake_cap: bool = False) -> str:
+    if not has_crop:
+        upt_txt = ""
+    elif uptake_cap:
+        upt_txt = (
+            "Absorção **pela cultura (limitada pela demanda nutricional do ciclo)**: "
+            "potencial de captura sob essa demanda, não previsão garantida. "
+        )
+    else:
+        upt_txt = "Absorção **passiva pela cultura** (proporcional à transpiração, sem teto de demanda). "
+    return (
+        "> ℹ️ **Escopo e limites:** cada soluto representa uma **espécie química fixa** "
+        "(N como NO₃⁻, K como K⁺, S como SO₄²⁻); o modelo **não simula transformações químicas** "
+        "entre espécies. Kd de **referência bibliográfica** para a textura do solo, ajustáveis — "
+        f"**não calibrados experimentalmente** para este talhão. {upt_txt}"
+        "Uso recomendado: **comparação entre manejos/cenários**."
+    )
+
+
 def _capped_suffix(nr_dict: dict, is_multi: bool) -> str:
     """Sufixo quando o solver limitou a absorção em parte do período."""
     try:
@@ -691,13 +710,16 @@ def generate_column_report(
     transp_mm_day: float = None,
     et0_mm_day: float = None,
     is_fertigation: bool = False,
+    has_crop: bool = None,
+    uptake_cap: bool = False,
 ) -> str:
     _bal = _mass_totals(results, fertilizer_dose_kg_ha, nutrient_symbol)
     pct = _bal["pct"]
     retained_pct = _bal["retained_pct"]
     uptaken_pct = _bal["uptaken_pct"]
     peak = results.peak_depth_cm
-    is_controlled = release_type in ["controlled", "liberacao_controlada"]
+    is_controlled = (release_type in ["controlled", "liberacao_controlada"]) and not is_fertigation
+    _has_crop_c = (has_crop if has_crop is not None else (float(uptaken_pct or 0.0) > 0.05 or abs(float(target_depth_cm) - float(column_height_cm)) > 1e-6))
     _nr_c = getattr(results, "nutrient_results", {}) or {}
     _is_multi_c = len(_nr_c) > 1
 
@@ -808,7 +830,7 @@ def generate_column_report(
         if _cap_col > 0.05:
             _fundo_col_line += (f"\n* **Ainda no grânulo (não liberado):** "
                                 f"**{_cap_col:.1f}%** ({_kg_of(_prim_c, 'capsule_kg_ha', _cap_col):.1f} kg/ha)")
-    _scope_col = f"\n\n{SCOPE_NOTE}"
+    _scope_col = f"\n\n{_scope_note(has_crop=_has_crop_c, uptake_cap=bool(uptake_cap))}"
 
     # Drenagem em mm (+ RO/armazenamento/ET quando existirem — L11)
     drainage_mm = results.q_bottom_cum_cm * 10.0
@@ -903,6 +925,22 @@ def generate_column_report(
             "Descrição física: balanço de massa apresentado acima, sem recomendação."
         )
 
+    _same_depth_col = abs(float(target_depth_cm) - float(column_height_cm)) <= 1e-6
+    _displaced_line_col = (
+        ""
+        if _same_depth_col and not _is_multi_c
+        else f"\n* **Deslocamento além da Camada (> {target_depth_cm:.0f} cm):** **{pct:.1f}%** ({lost_kg_ha:,.1f} kg/ha)"
+    )
+    _upt_lbl_col = "Absorvido pela cultura (limitado pela demanda)" if uptake_cap else "Absorvido pela cultura"
+    _upt_tail_col = (
+        f" — absorção via transpiração, limitada à demanda nutricional do ciclo{_capped_suffix(_nr_c, _is_multi_c)}"
+        if uptake_cap else ""
+    )
+    _upt_line_col = (
+        f"\n* **{_upt_lbl_col}:** **{uptaken_pct:.1f}%** ({uptaken_kg_ha:,.1f} kg/ha){_upt_tail_col}"
+        if float(uptaken_pct or 0.0) > 0.05 else ""
+    )
+
     report = f"""### Laudo Técnico Experimental — Dinâmica de Solutos em Coluna de Solo
 {alerts_block}
 #### 1. Geometria da Coluna & Condições Experimentais
@@ -916,15 +954,11 @@ def generate_column_report(
 {multi_table_block}{_p_note_c}
 #### 2. Balanço Físico de Massa & Perfil de Concentração
 * **Profundidade do Pico de Concentração Máxima:** **{_fmt_peak(peak)}**
-* **Retenção na Camada de Interesse (0–{target_depth_cm:.0f} cm):** **{retained_pct:.1f}%** ({retained_kg_ha:,.1f} kg/ha)
-* **Deslocamento além da Camada (> {target_depth_cm:.0f} cm):** **{pct:.1f}%** ({lost_kg_ha:,.1f} kg/ha){chr(10) + f"* **Absorvido pela cultura (limitado pela demanda):** **{uptaken_pct:.1f}%** ({uptaken_kg_ha:,.1f} kg/ha) — absorção via transpiração, limitada à demanda nutricional do ciclo{_capped_suffix(_nr_c, _is_multi_c)}" if float(uptaken_pct or 0.0) > 0.05 else ""}{_fundo_col_line}
+* **Retenção na Camada de Interesse (0–{target_depth_cm:.0f} cm):** **{retained_pct:.1f}%** ({retained_kg_ha:,.1f} kg/ha){_displaced_line_col}{_upt_line_col}{_fundo_col_line}
 * **Drenagem Acumulada no Fundo da Coluna:** **{drainage_mm:.1f} mm**{_hydro_extra}{_et_line}{_closure_col_line}
 
-#### 3. Descrição Física do Soluto (sem recomendação)
-* **Comportamento do Soluto na Matriz do Solo:**  
-  {_col_diag}
-* **Descrição Física Neutra:**  
-  {_col_neut}{_scope_col}""".strip()
+#### 3. Resumo Físico do Soluto
+{_col_diag}{_scope_col}""".strip()
     return report
 
 

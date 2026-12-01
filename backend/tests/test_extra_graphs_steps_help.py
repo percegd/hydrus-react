@@ -222,7 +222,7 @@ def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
     assert "col-disp" not in nutrients
     assert "Aplicado/entrou" in results
     assert "Ficou no solo ao final" in results
-    assert "Lixiviado acumulado (abaixo de" in results
+    assert "Lixiviado no fundo (abaixo de" in results
     assert "Absorvido pela planta, acumulado" in results
     assert "if (hasCrop)" in results
     assert "Ao final de" in results

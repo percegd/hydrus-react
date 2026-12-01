@@ -901,10 +901,13 @@ def generate_simulation_step_by_step(params: Optional[Dict[str, Any]] = None) ->
     _pbot_s = float(p.get("placement_bottom_cm", 2.0) or 0.0)
     if _pbot_s > _ptop_s and _ptop_s > 0.0:
         _dose_placement_desc = f"Quantidade aplicada na camada {_ptop_s:.0f}–{_pbot_s:.0f} cm"
+        _etapa1_title_loc = f"na Camada {_ptop_s:.0f}–{_pbot_s:.0f} cm"
     elif _pbot_s <= 0.0 and _ptop_s <= 0.0:
         _dose_placement_desc = "Massa injetada via água de entrada / fertirrigação"
+        _etapa1_title_loc = "via Água de Entrada / Fertirrigação"
     else:
         _dose_placement_desc = "Quantidade aplicada na superfície"
+        _etapa1_title_loc = "na Superfície ($z = 0$)"
     _uptake_cap_on = bool(p.get("uptake_cap", False))
     if not has_crop:
         _scope_uptake_line = ""
@@ -924,6 +927,7 @@ def generate_simulation_step_by_step(params: Optional[Dict[str, Any]] = None) ->
     ctx = {
         "dose_table_label": _dose_table_label,
         "dose_placement_desc": _dose_placement_desc,
+        "etapa1_title_loc": _etapa1_title_loc,
         "scope_uptake_line": _scope_uptake_line,
         "vg_l": f"{vg_l:.2f}",
         "etapa1_origem_md": _etapa1_origem_md,
@@ -1036,7 +1040,7 @@ def generate_simulation_step_by_step(params: Optional[Dict[str, Any]] = None) ->
 
 ---
 
-### Etapa 1: Carga Elementar Inicial na Superfície ($z = 0$)
+### Etapa 1: Carga Elementar Inicial {{etapa1_title_loc}}
 > **Parâmetro de Entrada:** Fertilizante comercial = **{{fert_name}}** com Dose Bruta = **{{gross_dose}} kg/ha**  
 > **Origem & Rastreabilidade:** {{etapa1_origem_md}}
 
