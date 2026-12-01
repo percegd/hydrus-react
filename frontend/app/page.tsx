@@ -10,6 +10,7 @@ import StepWater, { type RainMode } from "../components/StepWater";
 import WizardProgress from "../components/WizardProgress";
 import { ApiError, getExcelBlob, getGraphsBlob, getHydrusBlob, getJob, getReport, getSteps, postJob, type ClimateRow, type Crop, type SimulateResponse, type Soil } from "../lib/api";
 import { CROPS, DEFAULT_HUB_KEY, DEFAULT_SCENARIO, DEFAULT_SOIL_KEY, HUBS, SOILS, climateSeries, kdInfoFor } from "../lib/catalogs";
+import { buildResultPeriod, type ResultPeriod } from "../lib/resultPeriod";
 import { formatCatalog, soilHydraulicIssues, valueDiffers } from "../lib/soilForm";
 
 const STEP_TITLES = [
@@ -247,6 +248,7 @@ export default function Home() {
   const [report, setReport] = useState("");
   const [steps, setSteps] = useState("");
   const [appliedMm, setAppliedMm] = useState<number | null>(null);
+  const [resultPeriod, setResultPeriod] = useState<ResultPeriod | null>(null);
   const pollAbort = useRef<AbortController | null>(null);
   const pollCancelled = useRef(false);
   const elapsedTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -451,6 +453,7 @@ export default function Home() {
     setReport("");
     setSteps("");
     setAppliedMm(null);
+    setResultPeriod(null);
     setRestartOpen(false);
     setStep(0);
   }
@@ -462,6 +465,7 @@ export default function Home() {
     setReport("");
     setSteps("");
     setAppliedMm(null);
+    setResultPeriod(null);
     let rain_series: number[] | undefined;
     let total_days = num(days, 7);
     let et0_series: number[] | undefined;
@@ -537,6 +541,18 @@ export default function Home() {
     } catch (e) { openValidation([String((e as Error).message || e)]); return; }
     const appliedTotal = rain_series ? rain_series.reduce((a, b) => a + b, 0) : num(rainMm, 0);
     setAppliedMm(appliedTotal);
+    const seriesMode = rainMode === "hub" || rainMode === "upload";
+    const observedYear = rainMode === "hub" ? (climateSeries(hubKey, hubScenario)?.year ?? null) : null;
+    setResultPeriod(buildResultPeriod({
+      series: seriesMode,
+      seriesLength: seriesMode ? climateRows.length : 0,
+      analysisStart: analysis_start_day,
+      analysisEnd: analysis_end_day,
+      laminaDuration: total_days,
+      timeUnit: seriesMode ? "days" : timeUnit,
+      year: observedYear,
+      applicationDay: waterOnly ? null : num(appDayEff, 0),
+    }));
     // Permanece no Passo 3 com overlay de tela cheia até o job concluir.
     setOverlayTimedOut(false);
     setJobState("queued");
@@ -1123,6 +1139,7 @@ export default function Home() {
                 appliedMm={appliedMm}
                 hasCrop={isCom}
                 useDualKc={useDualKc}
+                period={resultPeriod}
                 soluteMeta={soluteMeta}
                 onDownloadExcel={downloadExcel}
                 onDownloadGraphs={downloadGraphs}

@@ -221,10 +221,18 @@ def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
     assert 'helpKey="disp_tab"' in nutrients
     assert "col-disp" not in nutrients
     assert "Aplicado/entrou" in results
-    assert "Ficou no solo" in results
-    assert "Lixiviado (abaixo de" in results
-    assert "Absorvido pela planta" in results
-    assert "Profundidade de maior concentração ao final" in results
+    assert "Ficou no solo ao final" in results
+    assert "Lixiviado acumulado (abaixo de" in results
+    assert "Absorvido pela planta, acumulado" in results
+    assert "if (hasCrop)" in results
+    assert "Ao final de" in results
+    assert "acumulado no período" in results
+    assert "ao final do período" in results
+    assert "Profundidade de maior concentração ao final do período" in results
+    period = (_ROOT / "frontend/lib/resultPeriod.ts").read_text(encoding="utf-8")
+    assert "Resultados de ${span}" in period
+    assert "1º ${MONTHS[i]}" in period
+    assert 'return year ? `${dates} de ${year}` : dates' in period
     assert "Ainda no solo ao final" not in results
     assert "Erro de massa" not in results
     assert "Pico no perfil" not in results
@@ -243,6 +251,26 @@ def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
     assert "molar_mass_g_mol:" in page
     for path in (soil, water, nutrients, results, page):
         assert _CLASSROOM.search(path) is None
+
+
+def test_wizard_nav_is_fixed_without_viewport_scroll() -> None:
+    """O rodapé verde não usa a largura da viewport (isso abre scroll na barra)."""
+    css = (_ROOT / "frontend/app/globals.css").read_text(encoding="utf-8")
+    start = css.index(".wizard-nav-row {")
+    end = css.index(".btn-wizard-next {")
+    block = css[start:end]
+    assert "position: fixed" in block
+    assert "bottom: 0" in block
+    assert "left: 0" in block
+    assert "right: 0" in block
+    assert "100vw" not in block
+    assert "overflow: auto" not in block
+    assert "overflow-x: auto" not in block
+    assert "overflow-y: auto" not in block
+    assert "overflow-y: scroll" not in block
+    assert "flex-wrap: wrap" in block
+    container = css[css.index(".hydrus-container {"):css.index(".app-header {")]
+    assert "160px" in container
 
 
 def test_expired_job_endpoints() -> None:
