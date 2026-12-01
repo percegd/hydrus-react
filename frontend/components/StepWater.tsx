@@ -5,6 +5,20 @@ import ClimateTable, { APP_DAY_DEFAULT } from "./ClimateTable";
 import HelpIcon from "./HelpIcon";
 import { CLIMATE_EXAMPLE_CSV, CLIMATE_EXAMPLE_FILENAME, HUBS, SCENARIOS, climateSeries, seriesInfoText } from "../lib/catalogs";
 import {
+  DAYS_PER_YEAR,
+  MAX_HUB_YEARS,
+  MONTH_LENGTHS,
+  MONTH_NAMES,
+  dayOfYear,
+  durationPhrase,
+  laminaWindowIssue,
+  normalizeTimeUnit,
+  seriesPeriodSummary,
+  seriesWindowIssue,
+  splitDayOfYear,
+  type CalendarPoint,
+} from "../lib/resultPeriod";
+import {
   ApiError,
   parseClimateFile,
   type ClimateRow,
@@ -65,6 +79,8 @@ type Props = {
   setAppDay: (v: string) => void;
   printDaysLamina: string;
   setPrintDaysLamina: (v: string) => void;
+  printDaysLaminaEdited: boolean;
+  restorePrintDaysLamina: () => void;
   obsDepths: string;
   setObsDepths: (v: string) => void;
   useDualKc: boolean;
@@ -76,8 +92,14 @@ type Props = {
   setAnalysisStart: (v: string) => void;
   analysisEnd: string;
   setAnalysisEnd: (v: string) => void;
+  startYear: string;
+  setStartYear: (v: string) => void;
+  endYear: string;
+  setEndYear: (v: string) => void;
   printDays: string;
   setPrintDays: (v: string) => void;
+  printDaysEdited: boolean;
+  restorePrintDays: () => void;
   timeUnit: string;
   setTimeUnit: (v: string) => void;
   topBc: string;
@@ -96,6 +118,40 @@ type Props = {
   setIcKind: (v: string) => void;
 };
 
+const PRINT_DAYS_NOTE = "Dias da simulação em que os perfis de umidade e concentração são desenhados nos gráficos. Preenchido automaticamente conforme o período.";
+
+function PrintDaysField({
+  label,
+  value,
+  onChange,
+  edited,
+  onRestore,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  edited: boolean;
+  onRestore: () => void;
+}) {
+  const inputId = label.includes("[") ? "print-days-lamina" : "print-days-series";
+  const noteId = `${inputId}-note`;
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={inputId}>
+        <span className="field-label-row">
+          {label}
+          <HelpIcon helpKey="print_days" />
+        </span>
+      </label>
+      <input id={inputId} aria-describedby={noteId} value={value} onChange={(e) => onChange(e.target.value)} />
+      <p id={noteId} className="print-days-note">{PRINT_DAYS_NOTE}</p>
+      {edited && (
+        <button type="button" className="text-action" onClick={onRestore}>Restaurar padrão</button>
+      )}
+    </div>
+  );
+}
+
 function Field({ label, children, helpKey }: { label: string; children: React.ReactNode; helpKey?: string }) {
   return (
     <label className="field">
@@ -107,6 +163,170 @@ function Field({ label, children, helpKey }: { label: string; children: React.Re
       </span>
       {children}
     </label>
+  );
+}
+
+function DatePoint({
+  which,
+  doy,
+  year,
+  showYear,
+  onDoy,
+  onYear,
+}: {
+  which: string;
+  doy: string;
+  year: string;
+  showYear: boolean;
+  onDoy: (value: string) => void;
+  onYear: (value: string) => void;
+}) {
+  const parsed = parseFloat(String(doy).replace(",", "."));
+  const parts = splitDayOfYear(Number.isFinite(parsed) ? parsed : 1);
+  const years = Array.from({ length: MAX_HUB_YEARS }, (_, i) => i + 1);
+  return (
+    <div className="period-point">
+      <select
+        className="day"
+        aria-label={`Dia de ${which}`}
+        value={String(parts.day)}
+        onChange={(e) => onDoy(String(dayOfYear(parts.month, Number(e.target.value))))}
+      >
+        {Array.from({ length: MONTH_LENGTHS[parts.month] }, (_, i) => i + 1).map((d) => (
+          <option key={d} value={d}>{d}</option>
+        ))}
+      </select>
+      <span className="period-of">de</span>
+      <select
+        className="month"
+        aria-label={`Mês de ${which}`}
+        value={String(parts.month)}
+        onChange={(e) => {
+          const month = Number(e.target.value);
+          const day = Math.min(parts.day, MONTH_LENGTHS[month]);
+          onDoy(String(dayOfYear(month, day)));
+        }}
+      >
+        {MONTH_NAMES.map((name, i) => (
+          <option key={name} value={i}>{name}</option>
+        ))}
+      </select>
+      {showYear && (
+        <select className="year" aria-label={`Ano de ${which}`} value={year} onChange={(e) => onYear(e.target.value)}>
+          {years.map((y) => (
+            <option key={y} value={y}>{`ano ${y}`}</option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+
+function SimulationPeriod({
+  series,
+  repeat,
+  analysisStart,
+  setAnalysisStart,
+  analysisEnd,
+  setAnalysisEnd,
+  startYear,
+  setStartYear,
+  endYear,
+  setEndYear,
+  seriesLength,
+  days,
+  setDays,
+  timeUnit,
+  setTimeUnit,
+}: {
+  series: boolean;
+  repeat: boolean;
+  analysisStart: string;
+  setAnalysisStart: (v: string) => void;
+  analysisEnd: string;
+  setAnalysisEnd: (v: string) => void;
+  startYear: string;
+  setStartYear: (v: string) => void;
+  endYear: string;
+  setEndYear: (v: string) => void;
+  seriesLength: number;
+  days: string;
+  setDays: (v: string) => void;
+  timeUnit: string;
+  setTimeUnit: (v: string) => void;
+}) {
+  const startDoy = parseFloat(String(analysisStart).replace(",", "."));
+  const endDoy = parseFloat(String(analysisEnd).replace(",", "."));
+  const start: CalendarPoint = {
+    year: Math.max(1, Math.round(parseFloat(startYear) || 1)),
+    doy: Number.isFinite(startDoy) ? startDoy : 1,
+  };
+  const end: CalendarPoint = {
+    year: Math.max(1, Math.round(parseFloat(endYear) || 1)),
+    doy: Number.isFinite(endDoy) ? endDoy : DAYS_PER_YEAR,
+  };
+  const maxDays = repeat ? MAX_HUB_YEARS * DAYS_PER_YEAR : seriesLength;
+  const issue = series ? seriesWindowIssue(start, end, { maxDays, seriesLength, repeat }) : null;
+  const summary = series && !issue ? seriesPeriodSummary(start, end) : "";
+  const duration = parseFloat(String(days).replace(",", "."));
+  const unit = normalizeTimeUnit(timeUnit);
+  const laminaIssue = series ? null : laminaWindowIssue(duration);
+  const laminaSummary = !series && !laminaIssue && Number.isFinite(duration) && duration > 0
+    ? durationPhrase(duration, unit)
+    : "";
+  return (
+    <section className="sim-period" aria-label="Período da simulação">
+      <h3 className="sim-period-title">
+        Período da simulação
+        <HelpIcon helpKey="sim_period" />
+      </h3>
+      {series ? (
+        <>
+          <div className="period-range">
+            <div className="period-group">
+              <span className="period-label">Início</span>
+              <DatePoint
+                which="início"
+                doy={analysisStart}
+                year={startYear}
+                showYear={repeat}
+                onDoy={setAnalysisStart}
+                onYear={setStartYear}
+              />
+            </div>
+            <span className="period-sep" aria-hidden="true">→</span>
+            <div className="period-group">
+              <span className="period-label">Fim</span>
+              <DatePoint
+                which="fim"
+                doy={analysisEnd}
+                year={endYear}
+                showYear={repeat}
+                onDoy={setAnalysisEnd}
+                onYear={setEndYear}
+              />
+            </div>
+          </div>
+          {issue ? <p className="error-text">{issue}</p> : summary && <p className="sim-period-summary">{summary}</p>}
+        </>
+      ) : (
+        <>
+          <div className="form-row">
+            <Field label="Duração" helpKey="total_days">
+              <input value={days} onChange={(e) => setDays(e.target.value)} inputMode="decimal" />
+            </Field>
+            <Field label="Unidade de tempo" helpKey="time_unit">
+              <select value={timeUnit} onChange={(e) => setTimeUnit(e.target.value)}>
+                <option value="days">Dias</option>
+                <option value="hours">Horas</option>
+                <option value="minutes">Minutos</option>
+              </select>
+            </Field>
+          </div>
+          {laminaIssue ? <p className="error-text">{laminaIssue}</p> : laminaSummary && <p className="sim-period-summary">{laminaSummary}</p>}
+        </>
+      )}
+    </section>
   );
 }
 
@@ -196,9 +416,10 @@ export default function StepWater(props: Props) {
     days, setDays, rainMode, setRainMode, rainMm, setRainMm, moisture, setMoisture, et0, setEt0,
     hasCrop, cropKc, cropHeightM, seasonalMoisture, setSeasonalMoisture, advEt, setAdvEt, evap, setEvap, transp, setTransp,
     climateRows, setClimateRows, hubKey, setHubKey, setHubLabel, hubScenario, setHubScenario,
-    appDay, setAppDay, printDaysLamina, setPrintDaysLamina, obsDepths, setObsDepths,
+    appDay, setAppDay, printDaysLamina, setPrintDaysLamina, printDaysLaminaEdited, restorePrintDaysLamina, obsDepths, setObsDepths,
     useDualKc, activeDay1, kcbDay1, keDay1, etVaries,
-    analysisStart, setAnalysisStart, analysisEnd, setAnalysisEnd, printDays, setPrintDays,
+    analysisStart, setAnalysisStart, analysisEnd, setAnalysisEnd,
+    startYear, setStartYear, endYear, setEndYear, printDays, setPrintDays, printDaysEdited, restorePrintDays,
     timeUnit, setTimeUnit, topBc, setTopBc, hTop, setHTop, fluxTop, setFluxTop,
     icMode, setIcMode, hInit, setHInit, icTable, setIcTable, icKind, setIcKind,
   } = props;
@@ -320,23 +541,40 @@ export default function StepWater(props: Props) {
         ))}
       </div>
 
+      <SimulationPeriod
+        series={!isUniform}
+        repeat={rainMode === "hub"}
+        analysisStart={analysisStart}
+        setAnalysisStart={setAnalysisStart}
+        analysisEnd={analysisEnd}
+        setAnalysisEnd={setAnalysisEnd}
+        startYear={startYear}
+        setStartYear={setStartYear}
+        endYear={endYear}
+        setEndYear={setEndYear}
+        seriesLength={climateRows.length}
+        days={days}
+        setDays={setDays}
+        timeUnit={timeUnit}
+        setTimeUnit={setTimeUnit}
+      />
+
       {isUniform && (
         <>
-          <div className="form-row" style={{ marginTop: 16 }}>
-            <Field label={`Duração [${timeWord}]`} helpKey="total_days">
-              <input value={days} onChange={(e) => setDays(e.target.value)} inputMode="decimal" />
-            </Field>
-            {topBc === "atmospheric" && (
-              <Field label="Lâmina de Chuva / Irrigação [mm]" helpKey="rain_mm">
-                <input value={rainMm} onChange={(e) => setRainMm(e.target.value)} inputMode="decimal" />
-              </Field>
-            )}
-            {icMode === "moisture" && (
-              <Field label="Umidade Prévia do Solo [% do intervalo residual→CC]" helpKey="moisture">
-                <input value={moisture} onChange={(e) => setMoisture(e.target.value)} inputMode="decimal" />
-              </Field>
-            )}
-          </div>
+          {(topBc === "atmospheric" || icMode === "moisture") && (
+            <div className="form-row" style={{ marginTop: 16 }}>
+              {topBc === "atmospheric" && (
+                <Field label="Lâmina de Chuva / Irrigação [mm]" helpKey="rain_mm">
+                  <input value={rainMm} onChange={(e) => setRainMm(e.target.value)} inputMode="decimal" />
+                </Field>
+              )}
+              {icMode === "moisture" && (
+                <Field label="Umidade Prévia do Solo [% do intervalo residual→CC]" helpKey="moisture">
+                  <input value={moisture} onChange={(e) => setMoisture(e.target.value)} inputMode="decimal" />
+                </Field>
+              )}
+            </div>
+          )}
           <div className="step-section-title">Evapotranspiração</div>
           <div className="form-row">
             <Field label="ET0 - Evapotranspiração de referência [mm/dia]" helpKey="et0">
@@ -385,13 +623,6 @@ export default function StepWater(props: Props) {
                   <option value="flux">Fluxo constante prescrito</option>
                 </select>
               </Field>
-              <Field label="Unidade de tempo" helpKey="time_unit">
-                <select value={timeUnit} onChange={(e) => setTimeUnit(e.target.value)}>
-                  <option value="days">Dias</option>
-                  <option value="hours">Horas</option>
-                  <option value="minutes">Minutos</option>
-                </select>
-              </Field>
             </div>
             <div className="form-row">
               {topBc === "head" && (
@@ -433,11 +664,15 @@ export default function StepWater(props: Props) {
           </details>
           <details className="advanced-block">
             <summary>Opções dos gráficos</summary>
-            <div className="form-row">
-              <Field label={`Dias de leitura [${timeWord}]`} helpKey="print_days">
-                <input value={printDaysLamina} onChange={(e) => setPrintDaysLamina(e.target.value)} placeholder="vazio = 25, 50, 75 e 100% da duração" />
-              </Field>
-              <Field label="Nós de observação [cm]" helpKey="obs_depths">
+            <div className="form-row" style={{ alignItems: "flex-start" }}>
+              <PrintDaysField
+                label={`Dias de leitura [${timeWord}]`}
+                value={printDaysLamina}
+                onChange={setPrintDaysLamina}
+                edited={printDaysLaminaEdited}
+                onRestore={restorePrintDaysLamina}
+              />
+              <Field label="Profundidades acompanhadas nos gráficos (cm)" helpKey="obs_depths">
                 <input value={obsDepths} onChange={(e) => setObsDepths(e.target.value)} placeholder="10, 20, 30, 50" />
               </Field>
             </div>
@@ -521,21 +756,17 @@ export default function StepWater(props: Props) {
               <input value={seasonalMoisture} onChange={(e) => setSeasonalMoisture(e.target.value)} inputMode="decimal" />
             </Field>
           </div>
-          <div className="form-row" style={{ marginTop: 12 }}>
-            <Field label="Início da janela de análise [dia do ano]" helpKey="window_start">
-              <input value={analysisStart} onChange={(e) => setAnalysisStart(e.target.value)} inputMode="decimal" />
-            </Field>
-            <Field label="Fim da janela de análise [dia do ano]" helpKey="window_end">
-              <input value={analysisEnd} onChange={(e) => setAnalysisEnd(e.target.value)} inputMode="decimal" />
-            </Field>
-          </div>
           <details className="advanced-block">
             <summary>Opções dos gráficos</summary>
-            <div className="form-row">
-              <Field label="Dias de leitura [dia do ensaio]" helpKey="print_days">
-                <input value={printDays} onChange={(e) => setPrintDays(e.target.value)} placeholder="vazio = 25, 50, 75 e 100% da duração" />
-              </Field>
-              <Field label="Nós de observação [cm]" helpKey="obs_depths">
+            <div className="form-row" style={{ alignItems: "flex-start" }}>
+              <PrintDaysField
+                label="Dias de leitura"
+                value={printDays}
+                onChange={setPrintDays}
+                edited={printDaysEdited}
+                onRestore={restorePrintDays}
+              />
+              <Field label="Profundidades acompanhadas nos gráficos (cm)" helpKey="obs_depths">
                 <input value={obsDepths} onChange={(e) => setObsDepths(e.target.value)} placeholder="10, 20, 30, 50" />
               </Field>
             </div>

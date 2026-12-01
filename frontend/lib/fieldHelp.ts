@@ -61,7 +61,7 @@ export const FIELD_HELP: Record<string, HelpText> = {
     simulation: "Define o tamanho da coluna: 200 cm acompanha lixiviação profunda; raso demais corta a frente do nutriente e subestima a perda.",
   },
   "obs_depths": {
-    title: "Nós de observação",
+    title: "Profundidades acompanhadas nos gráficos",
     unit: "[cm]",
     what: "Profundidades onde os gráficos registram a umidade e a concentração ao longo do tempo (as curvas θ(t) e C(t)).",
     simulation: "Só mudam os gráficos. Sem nó na zona da raiz, não há como ver quando o nutriente passa por ela.",
@@ -225,20 +225,14 @@ export const FIELD_HELP: Record<string, HelpText> = {
   "print_days": {
     title: "Dias de leitura",
     unit: "[dias]",
-    what: "Dias em que os gráficos fotografam o perfil. Não entra no cálculo do balanço.",
-    simulation: "Vazio usa 25, 50, 75 e 100% da duração. Não é obrigatório.",
+    what: "Dias da simulação em que os perfis de umidade e concentração são desenhados nos gráficos. Não entra no cálculo do balanço.",
+    simulation: "Preenchido automaticamente conforme o período. Se você alterar, o valor fica o seu até restaurar o padrão.",
   },
-  "window_start": {
-    title: "Início da janela de análise",
-    unit: "[dia do ano]",
-    what: "Primeiro dia do trecho da série que será simulado.",
-    simulation: "Recorta chuva e ET0 a partir daqui; dias de leitura e aplicação fora da janela são barrados.",
-  },
-  "window_end": {
-    title: "Fim da janela de análise",
-    unit: "[dia do ano]",
-    what: "Último dia do trecho simulado.",
-    simulation: "Fecha a janela; permite simular só uma semana (rápido) em vez do ano inteiro.",
+  "sim_period": {
+    title: "Período da simulação",
+    unit: "",
+    what: "Do primeiro ao último dia que entra no cálculo.",
+    simulation: "No polo, ano 2 repete o mesmo clima e deixa o fim cair no ano seguinte. O limite é 2 anos. Na planilha, o período não passa dos dias carregados.",
   },
   "water_source": {
     title: "Fonte de água",

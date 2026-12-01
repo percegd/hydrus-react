@@ -7,6 +7,7 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 import type { SimulateResponse } from "../lib/api";
+import { applicationClause, periodHeader, periodSentenceSpan, type ResultPeriod } from "../lib/resultPeriod";
 
 /* Paleta por nutriente — porte de NUTRIENT_ACCENTS (app_gradio.py). */
 const ACCENTS: Record<string, [string, string]> = {
@@ -32,6 +33,7 @@ type Props = {
   appliedMm: number | null;
   hasCrop: boolean;
   useDualKc: boolean;
+  period?: ResultPeriod | null;
   soluteMeta?: Record<string, SoluteMeta>;
   onDownloadExcel: () => void;
   onDownloadGraphs: () => void;
@@ -125,7 +127,7 @@ function screenSrc(u: string | null | undefined): string | null {
 }
 
 export default function Results(props: Props) {
-  const { jobState, elapsed, result, report, steps, rootDepth, appliedMm, soluteMeta, hasCrop, useDualKc, onDownloadExcel, onDownloadGraphs, onDownloadHydrus, onLoadReport, onLoadSteps } = props;
+  const { jobState, elapsed, result, report, steps, rootDepth, appliedMm, soluteMeta, hasCrop, useDualKc, period, onDownloadExcel, onDownloadGraphs, onDownloadHydrus, onLoadReport, onLoadSteps } = props;
 
   /* Laudo + passo a passo carregados automaticamente quando o resultado chega
      (o Gradio concatena os dois no mesmo card: report = f"{laudo}\n\n---\n\n{passo}"). */
@@ -169,6 +171,8 @@ export default function Results(props: Props) {
       const profileKg = s.profile_kg_ha ?? (retainedKg + belowKg);
       const amount = (kg: number, pct: number) => `${brFlex(kg)} kg/ha · ${br(pct, 1)}%`;
       const verb = resKg > 0.005 ? "que entraram" : s.is_fertigation ? "injetados" : "aplicados";
+      const appliedWhen = period ? applicationClause(period) : "";
+      const verbText = appliedWhen && verb === "que entraram" ? `${verb}, com aplicação${appliedWhen}` : `${verb}${appliedWhen}`;
       const clauses = [
         `${brFlex(profileKg)} ficaram no solo`,
         `${brFlex(bottomKg)} foram lixiviados`,
@@ -187,8 +191,8 @@ export default function Results(props: Props) {
             : `${brFlex(inputKg)} kg/ha · ${br(100, 1)}%`,
           color: "transparent",
         },
-        { key: "soil", label: `Ficou no solo (0–${depthCm} cm)`, value: amount(profileKg, profilePct), color: fg },
-        { key: "leach", label: `Lixiviado (abaixo de ${depthCm} cm)`, value: amount(bottomKg, s.bottom_pct), color: "#c2410c" },
+        { key: "soil", label: `Ficou no solo ao final (0–${depthCm} cm)`, value: amount(profileKg, profilePct), color: fg },
+        { key: "leach", label: `Lixiviado acumulado (abaixo de ${depthCm} cm)`, value: amount(bottomKg, s.bottom_pct), color: "#c2410c" },
       ];
       const bar: { key: string; pct: number; color: string }[] = [
         { key: "soil", pct: profilePct, color: fg },
@@ -198,7 +202,7 @@ export default function Results(props: Props) {
         const capNote = s.uptake_capped ? " (teto da demanda)" : "";
         rows.push({
           key: "up",
-          label: `Absorvido pela planta${capNote}`,
+          label: `Absorvido pela planta, acumulado${capNote}`,
           value: amount(uptKg, s.uptaken_pct),
           color: "#047857",
         });
@@ -207,7 +211,7 @@ export default function Results(props: Props) {
       if ((s.capsule_pct ?? 0) > 0.05) {
         rows.push({
           key: "cap",
-          label: "Ainda no grânulo (não liberado)",
+          label: "Ainda no grânulo ao final (não liberado)",
           value: amount(capKg, s.capsule_pct ?? 0),
           color: "#64748b",
         });
@@ -229,17 +233,19 @@ export default function Results(props: Props) {
         name: s.name,
         bg,
         fg,
-        headline: `De ${brFlex(inputKg)} kg/ha de ${s.symbol} ${verb}: ${joined}.`,
+        headline: period
+          ? `Ao final de ${periodSentenceSpan(period)}: de ${brFlex(inputKg)} kg/ha de ${s.symbol} ${verbText}, ${joined}.`
+          : `De ${brFlex(inputKg)} kg/ha de ${s.symbol} ${verbText}: ${joined}.`,
         rows,
         bar: bar.filter((seg) => seg.pct > 0.05),
-        peak: `Profundidade de maior concentração ao final: ${fmtDepthCm(s.peak_depth_cm)}`,
+        peak: `Profundidade de maior concentração ao final do período: ${fmtDepthCm(s.peak_depth_cm)}`,
         massWarn: massGap > 1
           ? `Balanço de massa: diferença de ${br(massGap, 2)}% (acima de 1%).`
           : null,
         techLine: tech.join(" · "),
       };
     });
-  }, [result, soluteMeta, hasCrop, zmax]);
+  }, [result, soluteMeta, hasCrop, zmax, period]);
 
   const done = jobState === "done";
   const wb = result?.water_balance ?? null;
@@ -283,51 +289,58 @@ export default function Results(props: Props) {
           {wb && wb.balance_error_pct != null && wb.balance_error_pct > 1 && (
             <p className="ext-warn">Erro de balanço de {br(wb.balance_error_pct, 2)}% (acima de 1%).</p>
           )}
+          {period && <p className="results-period">{periodHeader(period)}</p>}
           <div className="metrics-card-grid">
             <div className="metric-card">
               <div className="metric-icon"><RainIcon /></div>
-              <div className="metric-value">{appliedVal != null ? `${appliedVal.toFixed(1)} mm` : "—"}</div>
+              <div className="metric-value">{appliedVal != null ? `${br(appliedVal, 1)} mm` : "—"}</div>
               <div className="metric-label">{appliedLabel}</div>
+              <div className="metric-sub">acumulado no período</div>
             </div>
             {wb && wb.runoff_mm > 0.05 && (
               <div className="metric-card">
                 <div className="metric-icon"><RainIcon /></div>
-                <div className="metric-value">{`${(wb.infiltration_mm ?? wb.applied_mm - wb.runoff_mm).toFixed(1)} mm`}</div>
+                <div className="metric-value">{`${br(wb.infiltration_mm ?? wb.applied_mm - wb.runoff_mm, 1)} mm`}</div>
                 <div className="metric-label">Infiltração real</div>
-                <div className="metric-sub">Escoamento {wb.runoff_mm.toFixed(1)} mm</div>
+                <div className="metric-sub">acumulado no período · escoamento {br(wb.runoff_mm, 1)} mm</div>
               </div>
             )}
             <div className="metric-card">
               <div className="metric-icon"><LayersIcon /></div>
-              <div className="metric-value">{wb ? `${wb.storage_mm >= 0 ? "+" : ""}${wb.storage_mm.toFixed(1)} mm` : "—"}</div>
+              <div className="metric-value">{wb ? `${wb.storage_mm >= 0 ? "+" : ""}${br(wb.storage_mm, 1)} mm` : "—"}</div>
               <div className="metric-label">Δ armazenamento</div>
+              <div className="metric-sub">ao final do período</div>
             </div>
             {hasCrop && !useDualKc ? (
               <div className="metric-card">
                 <div className="metric-icon"><LeafIcon /></div>
-                <div className="metric-value">{wb ? `${((wb.evap_mm ?? 0) + (wb.transp_mm ?? 0)).toFixed(1)} mm` : "—"}</div>
+                <div className="metric-value">{wb ? `${br((wb.evap_mm ?? 0) + (wb.transp_mm ?? 0), 1)} mm` : "—"}</div>
                 <div className="metric-label">Evapotranspiração da cultura</div>
+                <div className="metric-sub">acumulado no período</div>
               </div>
             ) : (
               <>
                 <div className="metric-card">
                   <div className="metric-icon"><SunIcon /></div>
-                  <div className="metric-value">{wb?.evap_mm != null ? `${wb.evap_mm.toFixed(1)} mm` : "—"}</div>
+                  <div className="metric-value">{wb?.evap_mm != null ? `${br(wb.evap_mm, 1)} mm` : "—"}</div>
                   <div className="metric-label">Evaporação</div>
+                  <div className="metric-sub">acumulado no período</div>
                 </div>
                 {hasCrop && (
                   <div className="metric-card">
                     <div className="metric-icon"><LeafIcon /></div>
-                    <div className="metric-value">{wb?.transp_mm != null ? `${wb.transp_mm.toFixed(1)} mm` : "—"}</div>
+                    <div className="metric-value">{wb?.transp_mm != null ? `${br(wb.transp_mm, 1)} mm` : "—"}</div>
                     <div className="metric-label">Transpiração</div>
+                    <div className="metric-sub">acumulado no período</div>
                   </div>
                 )}
               </>
             )}
             <div className="metric-card">
               <div className="metric-icon"><DrainIcon /></div>
-              <div className="metric-value">{drainageVal != null ? `${drainageVal.toFixed(1)} mm` : "—"}</div>
+              <div className="metric-value">{drainageVal != null ? `${br(drainageVal, 1)} mm` : "—"}</div>
               <div className="metric-label">{drainageLabel}</div>
+              <div className="metric-sub">acumulado no período</div>
             </div>
           </div>
           {result.level_rows && result.level_rows.length > 0 && (result.time_unit !== "days" || result.top_bc !== "atmospheric") && (

@@ -540,11 +540,19 @@ def validate_analysis_window(p: Dict[str, Any], out: List[ValidationIssue]) -> N
     ew = _to_float(p.get("analysis_end_day", 365)) if "analysis_end_day" in p else 365.0
     if sw is None or ew is None:
         return  # formato já barrado pelo _num abaixo
+    # Sem series_len, o teto histórico é 365. Com a série (já repetida, se
+    # for o caso), o teto é o tamanho dela, no máximo 730 dias da API.
+    cap = 365.0
+    if "series_len" in p:
+        try:
+            cap = float(max(1, min(730, int(p.get("series_len") or 1))))
+        except (TypeError, ValueError):
+            cap = 365.0
     _num(p, "analysis_start_day", "Início da janela", "val-analysis-start",
-         out, minimum=1.0, maximum=365.0)
+         out, minimum=1.0, maximum=cap)
     _num(p, "analysis_end_day", "Fim da janela", "val-analysis-end",
-         out, minimum=1.0, maximum=365.0)
-    if not (1 <= sw <= 365 and 1 <= ew <= 365):
+         out, minimum=1.0, maximum=cap)
+    if not (1 <= sw <= cap and 1 <= ew <= cap):
         return
     if sw > ew:
         out.append(ValidationIssue(
