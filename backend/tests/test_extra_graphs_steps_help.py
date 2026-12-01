@@ -231,8 +231,9 @@ def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
     assert "Profundidade de maior concentração ao final do período" in results
     period = (_ROOT / "frontend/lib/resultPeriod.ts").read_text(encoding="utf-8")
     assert "Resultados de ${span}" in period
-    assert "1º ${MONTHS[i]}" in period
+    assert "de ${MONTH_NAMES[parts.month]}" in period
     assert "de ${year}" not in period
+    assert "do ano ${point.year}" in period
     assert "Período da simulação" in water
     assert "Profundidades acompanhadas nos gráficos (cm)" in water
     assert "Início da janela de análise" not in water

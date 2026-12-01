@@ -10,7 +10,19 @@ import StepWater, { type RainMode } from "../components/StepWater";
 import WizardProgress from "../components/WizardProgress";
 import { ApiError, getExcelBlob, getGraphsBlob, getHydrusBlob, getJob, getReport, getSteps, postJob, type ClimateRow, type Crop, type SimulateResponse, type Soil } from "../lib/api";
 import { CROPS, DEFAULT_HUB_KEY, DEFAULT_SCENARIO, DEFAULT_SOIL_KEY, HUBS, SOILS, climateSeries, kdInfoFor } from "../lib/catalogs";
-import { autoLaminaPrintDays, autoSeriesPrintDays, buildResultPeriod, seriesWindowIssue, type ResultPeriod } from "../lib/resultPeriod";
+import {
+  autoLaminaPrintDays,
+  autoSeriesPrintDays,
+  buildResultPeriod,
+  laminaWindowIssue,
+  offsetInPeriod,
+  periodDuration,
+  MAX_SERIES_DAYS,
+  seriesWindowIssue,
+  sliceClimate,
+  type CalendarPoint,
+  type ResultPeriod,
+} from "../lib/resultPeriod";
 import { formatCatalog, soilHydraulicIssues, valueDiffers } from "../lib/soilForm";
 
 const STEP_TITLES = [
@@ -227,6 +239,8 @@ export default function Home() {
   const [waterOnly, setWaterOnly] = useState(DEFAULTS.waterOnly);
   const [analysisStart, setAnalysisStart] = useState(DEFAULTS.analysisStart);
   const [analysisEnd, setAnalysisEnd] = useState(DEFAULTS.analysisEnd);
+  const [periodStartYear, setPeriodStartYear] = useState("1");
+  const [periodEndYear, setPeriodEndYear] = useState("1");
   const [printDays, setPrintDays] = useState(DEFAULTS.printDays);
   const [rows, setRows] = useState<NutrientRow[]>(() => withLiteratureKd(DEFAULTS.rows.map((r) => ({ ...r })), DEFAULTS.soil));
   const [releaseType, setReleaseType] = useState(DEFAULTS.releaseType);
@@ -274,11 +288,13 @@ export default function Home() {
   const seriesPrintAuto = useRef(DEFAULTS.printDays);
   const laminaPrintAuto = useRef("");
   useEffect(() => {
-    const next = autoSeriesPrintDays(num(analysisStart, 1), num(analysisEnd, 365));
+    const start: CalendarPoint = { year: Math.round(num(periodStartYear, 1)), doy: Math.round(num(analysisStart, 1)) };
+    const end: CalendarPoint = { year: Math.round(num(periodEndYear, 1)), doy: Math.round(num(analysisEnd, 365)) };
+    const next = autoSeriesPrintDays(periodDuration(start, end));
     const previousAuto = seriesPrintAuto.current;
     seriesPrintAuto.current = next;
     setPrintDays((prev) => (prev.trim() === previousAuto ? next : prev));
-  }, [analysisStart, analysisEnd]);
+  }, [analysisStart, analysisEnd, periodStartYear, periodEndYear]);
   useEffect(() => {
     const next = autoLaminaPrintDays(num(days, 7));
     const previousAuto = laminaPrintAuto.current;
@@ -485,6 +501,10 @@ export default function Home() {
     let total_days = num(days, 7);
     let et0_series: number[] | undefined;
     const appDayEff = appDay;
+    let periodPointStart: CalendarPoint | null = null;
+    let periodPointEnd: CalendarPoint | null = null;
+    let seriesRepeat = false;
+    let fullSeriesLen = 0;
     try {
       if (rainMode === "hub" || rainMode === "upload") {
         if (!climateRows.length) { openValidation(["Tabela de série diária: a tabela de série diária está vazia. Preencha a coluna de chuva (mm)."]); return; }
@@ -497,7 +517,27 @@ export default function Home() {
           return r.et0_mm;
         });
         if (!rain_series.some((v) => v > 0)) { openValidation(["Tabela de série diária: a tabela de série diária está vazia. Preencha a coluna de chuva (mm)."]); return; }
-        total_days = rain_series.length;
+        const start: CalendarPoint = { year: Math.round(num(periodStartYear, 1)), doy: Math.round(num(analysisStart, 1)) };
+        const end: CalendarPoint = { year: Math.round(num(periodEndYear, 1)), doy: Math.round(num(analysisEnd, 365)) };
+        periodPointStart = start;
+        periodPointEnd = end;
+        seriesRepeat = rainMode === "hub";
+        fullSeriesLen = rain_series.length;
+        const repeat = seriesRepeat;
+        const periodIssue = seriesWindowIssue(start, end, {
+          maxDays: repeat ? MAX_SERIES_DAYS : rain_series.length,
+          seriesLength: rain_series.length,
+          repeat,
+        });
+        if (periodIssue) { openValidation([`Período da simulação: ${periodIssue}`]); return; }
+        const sliced = sliceClimate(rain_series, et0_series, start, end, repeat);
+        if (!sliced) { openValidation(["Período da simulação: o período não cabe na série."]); return; }
+        rain_series = sliced.rain;
+        et0_series = sliced.et0;
+        total_days = sliced.rain.length;
+      } else {
+        const laminaIssue = laminaWindowIssue(total_days);
+        if (laminaIssue) { openValidation([`Período da simulação: ${laminaIssue}`]); return; }
       }
     } catch (e) { openValidation([String((e as Error).message || e)]); return; }
     const depthVal = num(depthCm, 200);
@@ -544,13 +584,8 @@ export default function Home() {
       }
       const dayRaw = rainMode === "uniform" ? String(printDaysLamina).trim() : String(printDays).trim();
       if (rainMode === "hub" || rainMode === "upload") {
-        analysis_start_day = Math.round(num(analysisStart, 1));
-        analysis_end_day = Math.round(num(analysisEnd, 365));
-        const periodIssue = seriesWindowIssue(analysis_start_day, analysis_end_day, climateRows.length);
-        if (periodIssue) {
-          openValidation([`Período da simulação: ${periodIssue}`]);
-          return;
-        }
+        analysis_start_day = 1;
+        analysis_end_day = Math.round(total_days);
       }
       if (!dayRaw) {
         print_days = undefined;
@@ -562,14 +597,19 @@ export default function Home() {
     const appliedTotal = rain_series ? rain_series.reduce((a, b) => a + b, 0) : num(rainMm, 0);
     setAppliedMm(appliedTotal);
     const seriesMode = rainMode === "hub" || rainMode === "upload";
+    let appForRequest = num(appDayEff, 0);
+    if (periodPointStart && periodPointEnd && appForRequest > 0) {
+      const off = offsetInPeriod(appForRequest, periodPointStart, periodPointEnd, seriesRepeat, fullSeriesLen);
+      if (off == null) { openValidation(["Dia da aplicação: não cai dentro do período."]); return; }
+      appForRequest = off;
+    }
     setResultPeriod(buildResultPeriod({
       series: seriesMode,
-      seriesLength: seriesMode ? climateRows.length : 0,
-      analysisStart: analysis_start_day,
-      analysisEnd: analysis_end_day,
       laminaDuration: total_days,
       timeUnit: seriesMode ? "days" : timeUnit,
       applicationDay: waterOnly ? null : num(appDayEff, 0),
+      start: periodPointStart,
+      end: periodPointEnd,
     }));
     // Permanece no Passo 3 com overlay de tela cheia até o job concluir.
     setOverlayTimedOut(false);
@@ -595,6 +635,12 @@ export default function Home() {
       z_bottom = 0;
     }
     const isCom = cropMode === "com";
+    let plantForRequest: number | null = isCom && plantingDay.trim() !== "" ? Math.round(num(plantingDay, 0)) : null;
+    if (plantForRequest != null && periodPointStart && periodPointEnd) {
+      const off = offsetInPeriod(plantForRequest, periodPointStart, periodPointEnd, seriesRepeat, fullSeriesLen);
+      if (off == null || off < 1) { openValidation(["Dia do plantio: não cai dentro do período."]); return; }
+      plantForRequest = off;
+    }
     const cropEntry = crops.find((c) => c.key === crop);
     const rootFallback = cropEntry ? cropEntry.root_depth_cm : 35;
     // D) só envia a origem comercial se a tabela fixa não foi editada depois
@@ -650,7 +696,7 @@ export default function Home() {
         ...(isCom ? {
           crop_start_mode: cropStartMode || null,
           crop_age_dap: cropAgeDap.trim() === "" ? null : num(cropAgeDap, 0),
-          planting_day: plantingDay.trim() === "" ? null : Math.round(num(plantingDay, 0)),
+          planting_day: plantForRequest,
           after_harvest: afterHarvest || null,
           root_growth_model: rootGrowth || "linear",
           measured_root_depth_cm: measuredRoot.trim() === "" ? null : num(measuredRoot, 0),
@@ -715,7 +761,7 @@ export default function Home() {
           mode: placement, z_top_cm: z_top, z_bottom_cm: z_bottom,
           fertigation_c0_mg_l: num(c0, 20),
           fertigation_pulse_days: fertContinuous ? 0 : num(pulse, 7),
-          application_day: num(appDayEff, 0),
+          application_day: appForRequest,
         },
         ...(fertilizer ? { fertilizer } : {}),
       };
@@ -1114,6 +1160,10 @@ export default function Home() {
                 setAnalysisStart={setAnalysisStart}
                 analysisEnd={analysisEnd}
                 setAnalysisEnd={setAnalysisEnd}
+                startYear={periodStartYear}
+                setStartYear={setPeriodStartYear}
+                endYear={periodEndYear}
+                setEndYear={setPeriodEndYear}
                 printDays={printDays}
                 setPrintDays={setPrintDays}
                 printDaysLamina={printDaysLamina}

@@ -860,18 +860,23 @@ input[type="range"]::-moz-range-thumb {
 .ext-warn { color: #9a3412; font-size: 13px; margin: 8px 0; }
 .sim-period {
   margin: 14px 0 4px 0;
-  padding: 14px 16px 12px 16px;
+  padding: 12px 14px 10px 14px;
   background: #f0fdf4;
   border: 1px solid #86efac;
   border-radius: 14px;
 }
-.sim-period-title { margin: 0 0 10px 0; font-size: 16px; font-weight: 700; color: #065f46; }
+.sim-period-title { margin: 0 0 8px 0; font-size: 15px; font-weight: 700; color: #065f46; }
 .sim-period .form-row { margin-top: 0; }
-.sim-period-summary { margin: 10px 0 0 0; font-size: 15px; font-weight: 700; color: #065f46; }
-.sim-period .error-text { margin: 10px 0 0 0; }
-.date-pair { display: flex; gap: 8px; }
-.date-pair select:first-child { flex: 0 0 76px; width: 76px; }
-.date-pair select:last-child { flex: 1 1 auto; min-width: 0; }
+.period-range { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.period-point { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.period-of, .period-sep { color: #065f46; font-weight: 600; font-size: 14px; }
+.period-point select { width: auto; flex: 0 0 auto; }
+.period-point select.day { width: 72px; }
+.period-point select.month { width: 158px; }
+.period-point select.year { width: 96px; }
+.sim-period-summary { margin: 8px 0 0 0; font-size: 14.5px; font-weight: 700; color: #065f46; }
+.sim-period-limit { margin: 2px 0 0 0; font-size: 13px; color: var(--text-2); }
+.sim-period .error-text { margin: 8px 0 0 0; }
 .advanced-block { margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 4px; }
 .advanced-block > summary { cursor: pointer; font-weight: 600; font-size: 14.5px; color: #334155; padding: 8px 0; }
 .advanced-block[open] > summary { margin-bottom: 8px; }

@@ -40,6 +40,27 @@ def test_window_start_after_end_returns_422() -> None:
     assert any(item.get("field") == "analysis_end_day" for item in response.json()["detail"])
 
 
+def test_window_follows_series_length_up_to_730() -> None:
+    from hydrus_core.input_validation import validate_analysis_window
+
+    inside: list = []
+    validate_analysis_window({
+        "water_source": "Série climática",
+        "analysis_start_day": 182,
+        "analysis_end_day": 546,
+        "series_len": 730,
+    }, inside)
+    assert inside == []
+    outside: list = []
+    validate_analysis_window({
+        "water_source": "Série climática",
+        "analysis_start_day": 1,
+        "analysis_end_day": 400,
+        "series_len": 365,
+    }, outside)
+    assert any(item.field == "analysis_end_day" for item in outside)
+
+
 def test_window_outside_calendar_returns_422() -> None:
     with TestClient(app) as client:
         response = client.post(

@@ -5,14 +5,20 @@ import ClimateTable, { APP_DAY_DEFAULT } from "./ClimateTable";
 import HelpIcon from "./HelpIcon";
 import { CLIMATE_EXAMPLE_CSV, CLIMATE_EXAMPLE_FILENAME, HUBS, SCENARIOS, climateSeries, seriesInfoText } from "../lib/catalogs";
 import {
-  MONTHS,
+  DAYS_PER_YEAR,
+  MAX_HUB_YEARS,
   MONTH_LENGTHS,
+  MONTH_NAMES,
   dayOfYear,
   durationPhrase,
+  laminaLimitText,
+  laminaWindowIssue,
   normalizeTimeUnit,
+  seriesLimitText,
   seriesPeriodSummary,
   seriesWindowIssue,
   splitDayOfYear,
+  type CalendarPoint,
 } from "../lib/resultPeriod";
 import {
   ApiError,
@@ -86,6 +92,10 @@ type Props = {
   setAnalysisStart: (v: string) => void;
   analysisEnd: string;
   setAnalysisEnd: (v: string) => void;
+  startYear: string;
+  setStartYear: (v: string) => void;
+  endYear: string;
+  setEndYear: (v: string) => void;
   printDays: string;
   setPrintDays: (v: string) => void;
   timeUnit: string;
@@ -120,61 +130,76 @@ function Field({ label, children, helpKey }: { label: string; children: React.Re
   );
 }
 
-function DayMonthField({
-  label,
+function DatePoint({
+  which,
   helpKey,
-  value,
-  onChange,
+  doy,
+  year,
+  showYear,
+  onDoy,
+  onYear,
 }: {
-  label: string;
+  which: string;
   helpKey: string;
-  value: string;
-  onChange: (dayOfYearValue: string) => void;
+  doy: string;
+  year: string;
+  showYear: boolean;
+  onDoy: (value: string) => void;
+  onYear: (value: string) => void;
 }) {
-  const parsed = parseFloat(String(value).replace(",", "."));
+  const parsed = parseFloat(String(doy).replace(",", "."));
   const parts = splitDayOfYear(Number.isFinite(parsed) ? parsed : 1);
+  const years = Array.from({ length: MAX_HUB_YEARS }, (_, i) => i + 1);
   return (
-    <label className="field">
-      <span className="field-label">
-        <span className="field-label-row">
-          {label}
-          <HelpIcon helpKey={helpKey} />
-        </span>
-      </span>
-      <span className="date-pair">
-        <select
-          aria-label={`${label}, dia`}
-          value={String(parts.day)}
-          onChange={(e) => onChange(String(dayOfYear(parts.month, Number(e.target.value))))}
-        >
-          {Array.from({ length: MONTH_LENGTHS[parts.month] }, (_, i) => i + 1).map((d) => (
-            <option key={d} value={d}>{d}</option>
+    <div className="period-point">
+      <select
+        className="day"
+        aria-label={`Dia de ${which}`}
+        value={String(parts.day)}
+        onChange={(e) => onDoy(String(dayOfYear(parts.month, Number(e.target.value))))}
+      >
+        {Array.from({ length: MONTH_LENGTHS[parts.month] }, (_, i) => i + 1).map((d) => (
+          <option key={d} value={d}>{d}</option>
+        ))}
+      </select>
+      <span className="period-of">de</span>
+      <select
+        className="month"
+        aria-label={`Mês de ${which}`}
+        value={String(parts.month)}
+        onChange={(e) => {
+          const month = Number(e.target.value);
+          const day = Math.min(parts.day, MONTH_LENGTHS[month]);
+          onDoy(String(dayOfYear(month, day)));
+        }}
+      >
+        {MONTH_NAMES.map((name, i) => (
+          <option key={name} value={i}>{name}</option>
+        ))}
+      </select>
+      {showYear && (
+        <select className="year" aria-label={`Ano de ${which}`} value={year} onChange={(e) => onYear(e.target.value)}>
+          {years.map((y) => (
+            <option key={y} value={y}>{`ano ${y}`}</option>
           ))}
         </select>
-        <select
-          aria-label={`${label}, mês`}
-          value={String(parts.month)}
-          onChange={(e) => {
-            const month = Number(e.target.value);
-            const day = Math.min(parts.day, MONTH_LENGTHS[month]);
-            onChange(String(dayOfYear(month, day)));
-          }}
-        >
-          {MONTHS.map((name, i) => (
-            <option key={name} value={i}>{name}</option>
-          ))}
-        </select>
-      </span>
-    </label>
+      )}
+      <HelpIcon helpKey={helpKey} />
+    </div>
   );
 }
 
 function SimulationPeriod({
   series,
+  repeat,
   analysisStart,
   setAnalysisStart,
   analysisEnd,
   setAnalysisEnd,
+  startYear,
+  setStartYear,
+  endYear,
+  setEndYear,
   seriesLength,
   days,
   setDays,
@@ -182,34 +207,68 @@ function SimulationPeriod({
   setTimeUnit,
 }: {
   series: boolean;
+  repeat: boolean;
   analysisStart: string;
   setAnalysisStart: (v: string) => void;
   analysisEnd: string;
   setAnalysisEnd: (v: string) => void;
+  startYear: string;
+  setStartYear: (v: string) => void;
+  endYear: string;
+  setEndYear: (v: string) => void;
   seriesLength: number;
   days: string;
   setDays: (v: string) => void;
   timeUnit: string;
   setTimeUnit: (v: string) => void;
 }) {
-  const start = parseFloat(String(analysisStart).replace(",", "."));
-  const end = parseFloat(String(analysisEnd).replace(",", "."));
-  const issue = series ? seriesWindowIssue(start, end, seriesLength) : null;
-  const summary = series ? seriesPeriodSummary(start, end) : "";
+  const startDoy = parseFloat(String(analysisStart).replace(",", "."));
+  const endDoy = parseFloat(String(analysisEnd).replace(",", "."));
+  const start: CalendarPoint = {
+    year: Math.max(1, Math.round(parseFloat(startYear) || 1)),
+    doy: Number.isFinite(startDoy) ? startDoy : 1,
+  };
+  const end: CalendarPoint = {
+    year: Math.max(1, Math.round(parseFloat(endYear) || 1)),
+    doy: Number.isFinite(endDoy) ? endDoy : DAYS_PER_YEAR,
+  };
+  const maxDays = repeat ? MAX_HUB_YEARS * DAYS_PER_YEAR : seriesLength;
+  const issue = series ? seriesWindowIssue(start, end, { maxDays, seriesLength, repeat }) : null;
+  const summary = series && !issue ? seriesPeriodSummary(start, end) : "";
   const duration = parseFloat(String(days).replace(",", "."));
-  const laminaSummary = Number.isFinite(duration) && duration > 0
-    ? durationPhrase(duration, normalizeTimeUnit(timeUnit))
+  const unit = normalizeTimeUnit(timeUnit);
+  const laminaIssue = series ? null : laminaWindowIssue(duration);
+  const laminaSummary = !series && !laminaIssue && Number.isFinite(duration) && duration > 0
+    ? durationPhrase(duration, unit)
     : "";
   return (
     <section className="sim-period" aria-label="Período da simulação">
       <h3 className="sim-period-title">Período da simulação</h3>
       {series ? (
         <>
-          <div className="form-row">
-            <DayMonthField label="Início" helpKey="window_start" value={analysisStart} onChange={setAnalysisStart} />
-            <DayMonthField label="Fim" helpKey="window_end" value={analysisEnd} onChange={setAnalysisEnd} />
+          <div className="period-range">
+            <DatePoint
+              which="início"
+              helpKey="window_start"
+              doy={analysisStart}
+              year={startYear}
+              showYear={repeat}
+              onDoy={setAnalysisStart}
+              onYear={setStartYear}
+            />
+            <span className="period-sep">a</span>
+            <DatePoint
+              which="fim"
+              helpKey="window_end"
+              doy={analysisEnd}
+              year={endYear}
+              showYear={repeat}
+              onDoy={setAnalysisEnd}
+              onYear={setEndYear}
+            />
           </div>
           {issue ? <p className="error-text">{issue}</p> : summary && <p className="sim-period-summary">{summary}</p>}
+          <p className="sim-period-limit">{seriesLimitText(repeat, seriesLength)}</p>
         </>
       ) : (
         <>
@@ -225,7 +284,8 @@ function SimulationPeriod({
               </select>
             </Field>
           </div>
-          {laminaSummary && <p className="sim-period-summary">{laminaSummary}</p>}
+          {laminaIssue ? <p className="error-text">{laminaIssue}</p> : laminaSummary && <p className="sim-period-summary">{laminaSummary}</p>}
+          <p className="sim-period-limit">{laminaLimitText(unit)}</p>
         </>
       )}
     </section>
@@ -320,7 +380,8 @@ export default function StepWater(props: Props) {
     climateRows, setClimateRows, hubKey, setHubKey, setHubLabel, hubScenario, setHubScenario,
     appDay, setAppDay, printDaysLamina, setPrintDaysLamina, obsDepths, setObsDepths,
     useDualKc, activeDay1, kcbDay1, keDay1, etVaries,
-    analysisStart, setAnalysisStart, analysisEnd, setAnalysisEnd, printDays, setPrintDays,
+    analysisStart, setAnalysisStart, analysisEnd, setAnalysisEnd,
+    startYear, setStartYear, endYear, setEndYear, printDays, setPrintDays,
     timeUnit, setTimeUnit, topBc, setTopBc, hTop, setHTop, fluxTop, setFluxTop,
     icMode, setIcMode, hInit, setHInit, icTable, setIcTable, icKind, setIcKind,
   } = props;
@@ -444,10 +505,15 @@ export default function StepWater(props: Props) {
 
       <SimulationPeriod
         series={!isUniform}
+        repeat={rainMode === "hub"}
         analysisStart={analysisStart}
         setAnalysisStart={setAnalysisStart}
         analysisEnd={analysisEnd}
         setAnalysisEnd={setAnalysisEnd}
+        startYear={startYear}
+        setStartYear={setStartYear}
+        endYear={endYear}
+        setEndYear={setEndYear}
         seriesLength={climateRows.length}
         days={days}
         setDays={setDays}

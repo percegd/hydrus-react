@@ -148,6 +148,7 @@ def build_payload(req: SimulateRequest) -> dict:
         except (TypeError, ValueError):
             series = []
         p["water_source"] = "Série climática"
+        p["series_len"] = len(series)
         p["total_days"] = float(len(series))
         try:
             p["rain_mm"] = float(sum(series))

@@ -1,22 +1,33 @@
-/** Período mostrado nos resultados e no passo da água.
+/** Período da simulação, montado no frontend.
 
-A API não devolve duração nem dia da aplicação. Estes rótulos saem dos
-mesmos campos enviados no pedido. A janela da série segue o recorte de
-`_effective_window` no backend (dias do ano, 1-based). O calendário é o de
-365 dias, sem ano: dia 1 = 1º jan, dia 365 = 31 dez.
+A série do polo tem 365 dias e pode ser repetida. O pedido envia só o
+trecho escolhido (com a repetição já montada) e a janela 1..duração.
+O teto é o da API: 730 dias. Um ano de clima real levou cerca de 5 s no
+solver e dois anos, 13 s (4 vCPU). No Cloud Run (2 vCPU, timeout de 900 s)
+dois anos ficam folgados.
 */
 
 export type TimeUnit = "days" | "hours" | "minutes";
 
+export type CalendarPoint = { year: number; doy: number };
+
 export type ResultPeriod = {
   duration: number;
   unit: TimeUnit;
-  startDay: number | null;
-  endDay: number | null;
+  start: CalendarPoint | null;
+  end: CalendarPoint | null;
   applicationDay: number | null;
 };
 
-export const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+export const DAYS_PER_YEAR = 365;
+export const MAX_SERIES_DAYS = 730;
+export const MAX_HUB_YEARS = MAX_SERIES_DAYS / DAYS_PER_YEAR;
+export const MAX_LAMINA_SPAN = 730;
+
+export const MONTH_NAMES = [
+  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+];
 export const MONTH_LENGTHS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 export function normalizeTimeUnit(raw: string): TimeUnit {
@@ -41,21 +52,6 @@ export function durationPhrase(duration: number, unit: TimeUnit): string {
   return one ? "1 dia" : `${n} dias`;
 }
 
-/** Dia do ano (1–365) → "1º jan" / "31 dez". Fora da faixa, devolve "". */
-export function dayOfYearLabel(day: number): string {
-  if (!Number.isFinite(day)) return "";
-  const rounded = Math.round(day);
-  if (rounded < 1 || rounded > 365) return "";
-  let rest = rounded;
-  for (let i = 0; i < MONTH_LENGTHS.length; i += 1) {
-    if (rest <= MONTH_LENGTHS[i]) {
-      return rest === 1 ? `1º ${MONTHS[i]}` : `${rest} ${MONTHS[i]}`;
-    }
-    rest -= MONTH_LENGTHS[i];
-  }
-  return "";
-}
-
 export function dayOfYear(monthIndex: number, day: number): number {
   const month = Math.max(0, Math.min(11, monthIndex));
   const capped = Math.max(1, Math.min(MONTH_LENGTHS[month], day));
@@ -67,7 +63,7 @@ export function dayOfYear(monthIndex: number, day: number): number {
 export function splitDayOfYear(dayOfYearValue: number): { month: number; day: number } {
   let rest = Math.round(dayOfYearValue);
   if (!Number.isFinite(rest)) rest = 1;
-  rest = Math.max(1, Math.min(365, rest));
+  rest = Math.max(1, Math.min(DAYS_PER_YEAR, rest));
   for (let i = 0; i < MONTH_LENGTHS.length; i += 1) {
     if (rest <= MONTH_LENGTHS[i]) return { month: i, day: rest };
     rest -= MONTH_LENGTHS[i];
@@ -75,28 +71,114 @@ export function splitDayOfYear(dayOfYearValue: number): { month: number; day: nu
   return { month: 11, day: 31 };
 }
 
-function calendarRange(startDay: number, endDay: number): string {
-  const start = dayOfYearLabel(startDay);
-  const end = dayOfYearLabel(endDay);
-  if (!start || !end) return "";
-  return start === end ? start : `${start} – ${end}`;
+export function pointIndex(point: CalendarPoint): number {
+  return (point.year - 1) * DAYS_PER_YEAR + point.doy;
 }
 
-export function seriesPeriodSummary(startDay: number, endDay: number): string {
-  const dates = calendarRange(startDay, endDay);
-  if (!dates || endDay < startDay) return "";
-  return `${dates} · ${durationPhrase(endDay - startDay + 1, "days")}`;
+export function periodDuration(start: CalendarPoint, end: CalendarPoint): number {
+  return pointIndex(end) - pointIndex(start) + 1;
 }
 
-/** Mensagem curta, ou null quando a janela cabe na série. */
-export function seriesWindowIssue(startDay: number, endDay: number, seriesLength: number): string | null {
-  if (!Number.isFinite(startDay) || !Number.isFinite(endDay)) return "Informe o início e o fim do período.";
-  if (startDay < 1 || endDay < 1 || startDay > 365 || endDay > 365) return "O período fica entre 1º jan e 31 dez.";
-  if (startDay > endDay) return "O fim do período é anterior ao início.";
-  const length = Math.max(0, Math.floor(seriesLength));
-  if (length > 0 && (startDay > length || endDay > length)) {
-    const last = dayOfYearLabel(length) || String(length);
-    return `O período passa do último dia da série (${last}).`;
+export function crossesYear(start: CalendarPoint, end: CalendarPoint): boolean {
+  return start.year !== end.year || start.year > 1 || end.year > 1;
+}
+
+/** "1º de janeiro" ou, se withYear, "1º de julho do ano 1". */
+export function formatPoint(point: CalendarPoint, withYear: boolean): string {
+  const parts = splitDayOfYear(point.doy);
+  const day = parts.day === 1 ? "1º" : String(parts.day);
+  const base = `${day} de ${MONTH_NAMES[parts.month]}`;
+  return withYear ? `${base} do ano ${point.year}` : base;
+}
+
+export function seriesPeriodSummary(start: CalendarPoint, end: CalendarPoint): string {
+  const span = periodDuration(start, end);
+  if (!Number.isFinite(span) || span < 1) return "";
+  const withYear = crossesYear(start, end);
+  return `${formatPoint(start, withYear)} a ${formatPoint(end, withYear)} · ${durationPhrase(span, "days")}`;
+}
+
+export function seriesLimitText(repeat: boolean, seriesLength: number): string {
+  if (repeat) return `Máximo: ${MAX_HUB_YEARS} anos (${MAX_HUB_YEARS} × ${DAYS_PER_YEAR} dias)`;
+  const n = Math.max(0, Math.floor(seriesLength));
+  return `Máximo: ${n} dias`;
+}
+
+export function laminaLimitText(unit: TimeUnit): string {
+  const word = unit === "hours" ? "horas" : unit === "minutes" ? "minutos" : "dias";
+  return `Máximo: ${MAX_LAMINA_SPAN} ${word}`;
+}
+
+export function seriesWindowIssue(
+  start: CalendarPoint,
+  end: CalendarPoint,
+  options: { maxDays: number; seriesLength: number; repeat: boolean },
+): string | null {
+  if (!Number.isFinite(start.doy) || !Number.isFinite(end.doy) || start.year < 1 || end.year < 1) {
+    return "Informe o início e o fim do período.";
+  }
+  if (start.doy < 1 || end.doy < 1 || start.doy > DAYS_PER_YEAR || end.doy > DAYS_PER_YEAR) {
+    return "Cada data fica entre 1º de janeiro e 31 de dezembro.";
+  }
+  const span = periodDuration(start, end);
+  if (span < 1) return "O fim do período é anterior ao início.";
+  if (!options.repeat && pointIndex(end) > options.seriesLength) {
+    return `O período passa do fim da série (${Math.max(0, Math.floor(options.seriesLength))} dias).`;
+  }
+  if (span > options.maxDays) {
+    if (options.repeat) {
+      return `O período tem ${span} dias. O máximo é ${MAX_HUB_YEARS} anos (${MAX_SERIES_DAYS} dias).`;
+    }
+    return `O período tem ${span} dias. A série tem ${Math.max(0, Math.floor(options.seriesLength))} dias.`;
+  }
+  return null;
+}
+
+export function laminaWindowIssue(duration: number): string | null {
+  if (!Number.isFinite(duration) || duration <= 0) return "Informe a duração.";
+  if (duration > MAX_LAMINA_SPAN) return `A duração passa de ${MAX_LAMINA_SPAN}.`;
+  return null;
+}
+
+/** Trecho da série, repetindo o ano do polo quando `repeat` é verdadeiro. */
+export function sliceClimate(
+  rain: number[],
+  et0: number[],
+  start: CalendarPoint,
+  end: CalendarPoint,
+  repeat: boolean,
+): { rain: number[]; et0: number[] } | null {
+  const from = pointIndex(start);
+  const to = pointIndex(end);
+  if (from < 1 || to < from || rain.length < 1) return null;
+  const outRain: number[] = [];
+  const outEt0: number[] = [];
+  for (let abs = from; abs <= to; abs += 1) {
+    const index = repeat ? (abs - 1) % rain.length : abs - 1;
+    if (index < 0 || index >= rain.length) return null;
+    outRain.push(rain[index]);
+    const etIndex = repeat ? (abs - 1) % Math.max(et0.length, 1) : index;
+    outEt0.push(et0[etIndex] ?? 0);
+  }
+  return { rain: outRain, et0: outEt0 };
+}
+
+/** Dia do ano climático → dia 1-based dentro do período. 0 permanece 0. */
+export function offsetInPeriod(
+  dayOfYearValue: number,
+  start: CalendarPoint,
+  end: CalendarPoint,
+  repeat: boolean,
+  seriesLength: number,
+): number | null {
+  if (!(dayOfYearValue > 0)) return 0;
+  const target = Math.round(dayOfYearValue);
+  const from = pointIndex(start);
+  const to = pointIndex(end);
+  const length = Math.max(seriesLength, 1);
+  for (let abs = from; abs <= to; abs += 1) {
+    const calendar = repeat ? ((abs - 1) % length) + 1 : abs;
+    if (calendar === target) return abs - from + 1;
   }
   return null;
 }
@@ -114,16 +196,13 @@ function fractionMarks(span: number, longSeason: boolean): number[] {
   return [...new Set(marks)].filter((day) => day > 0 && day <= span + 1e-9).sort((a, b) => a - b);
 }
 
-/** Dias de calendário dos gráficos, iguais ao default do backend para a janela. */
-export function autoSeriesPrintDays(startDay: number, endDay: number): string {
-  const start = Math.round(startDay);
-  const end = Math.round(endDay);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return "";
-  const span = end - start + 1;
-  return fractionMarks(span, span >= 180).map((day) => String(start + day - 1)).join(", ");
+/** Marcos dos gráficos, em dias contados desde o início do período. */
+export function autoSeriesPrintDays(span: number): string {
+  const days = Math.round(span);
+  if (!Number.isFinite(days) || days < 1) return "";
+  return fractionMarks(days, days >= 180).map((day) => String(day)).join(", ");
 }
 
-/** Marcos da lâmina, na unidade da duração (dias, horas ou minutos). */
 export function autoLaminaPrintDays(duration: number): string {
   if (!Number.isFinite(duration) || duration <= 0) return "";
   return fractionMarks(duration, false).map((day) => String(day)).join(", ");
@@ -131,68 +210,63 @@ export function autoLaminaPrintDays(duration: number): string {
 
 export function buildResultPeriod(input: {
   series: boolean;
-  seriesLength: number;
-  analysisStart: number;
-  analysisEnd: number;
   laminaDuration: number;
   timeUnit: string;
   applicationDay: number | null;
+  start: CalendarPoint | null;
+  end: CalendarPoint | null;
 }): ResultPeriod {
   const applicationDay = input.applicationDay != null && Number.isFinite(input.applicationDay)
     ? input.applicationDay
     : null;
-  if (!input.series) {
+  if (!input.series || !input.start || !input.end) {
     const duration = Number.isFinite(input.laminaDuration) ? input.laminaDuration : 0;
     return {
       duration,
       unit: normalizeTimeUnit(input.timeUnit),
-      startDay: null,
-      endDay: null,
+      start: null,
+      end: null,
       applicationDay,
     };
   }
-  const length = Math.max(0, Math.floor(input.seriesLength));
-  const cap = Math.max(length, 1);
-  let start = Math.round(input.analysisStart);
-  let end = Math.round(input.analysisEnd);
-  if (!Number.isFinite(start)) start = 1;
-  if (!Number.isFinite(end)) end = 365;
-  start = Math.max(1, Math.min(start, cap));
-  end = Math.max(start, Math.min(end, cap));
   return {
-    duration: length === 0 ? 0 : end - start + 1,
+    duration: Math.max(0, periodDuration(input.start, input.end)),
     unit: "days",
-    startDay: start,
-    endDay: end,
+    start: input.start,
+    end: input.end,
     applicationDay,
   };
 }
 
+function rangeLabel(period: ResultPeriod): string {
+  if (!period.start || !period.end) return "";
+  const withYear = crossesYear(period.start, period.end);
+  return `${formatPoint(period.start, withYear)} a ${formatPoint(period.end, withYear)}`;
+}
+
 export function periodHeader(period: ResultPeriod): string {
   const span = durationPhrase(period.duration, period.unit);
-  if (period.startDay == null || period.endDay == null) return `Resultados de ${span}`;
-  const dates = calendarRange(period.startDay, period.endDay);
+  const dates = rangeLabel(period);
   return dates ? `Resultados de ${span} (${dates})` : `Resultados de ${span}`;
 }
 
-/** Trecho da frase do cartão: "365 dias de simulação (1º jan – 31 dez)". */
 export function periodSentenceSpan(period: ResultPeriod): string {
   const span = `${durationPhrase(period.duration, period.unit)} de simulação`;
-  if (period.startDay == null || period.endDay == null) return span;
-  const dates = calendarRange(period.startDay, period.endDay);
+  const dates = rangeLabel(period);
   return dates ? `${span} (${dates})` : span;
 }
 
-/** Sufixo do verbo de aplicação. Vazio quando a dose entra no início.
-O campo do formulário é "Dia da aplicação" em qualquer unidade de tempo. */
 export function applicationClause(period: ResultPeriod): string {
   const day = period.applicationDay;
-  if (day == null || !(day > 0)) return "";
-  const n = formatCount(day);
-  if (period.startDay != null) {
-    const whole = Math.abs(day - Math.round(day)) < 1e-6;
-    const date = whole ? dayOfYearLabel(day) : "";
-    return date ? ` no dia ${n} (${date})` : ` no dia ${n}`;
+  if (day == null || !(day > 0) || !period.start || !period.end) {
+    if (day != null && day > 0) return ` no dia ${formatCount(day)}`;
+    return "";
   }
-  return ` no dia ${n}`;
+  const offset = offsetInPeriod(day, period.start, period.end, true, DAYS_PER_YEAR);
+  if (offset == null) return ` no dia ${formatCount(day)}`;
+  const abs = pointIndex(period.start) + offset - 1;
+  const year = Math.floor((abs - 1) / DAYS_PER_YEAR) + 1;
+  const doy = ((abs - 1) % DAYS_PER_YEAR) + 1;
+  const label = formatPoint({ year, doy }, crossesYear(period.start, period.end));
+  return ` no dia ${formatCount(day)} (${label})`;
 }
