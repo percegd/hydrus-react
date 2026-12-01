@@ -157,12 +157,13 @@ def test_every_frontend_help_key_has_text() -> None:
     for key in sorted(keys):
         entry = entries[key]
         assert entry["title"].strip() and entry["what"].strip() and entry["simulation"].strip(), key
-    dz = entries["dz_cm"]
-    assert "pontos de cálculo a cada Δz" in dz["what"]
-    assert "precisão" in dz["simulation"]
     assert "n_nodes" not in keys
+    assert "dz_cm" not in keys
+    assert "vg_l" not in keys
     blob = " ".join(e["title"] + e["what"] + e["simulation"] for e in entries.values())
     assert _CLASSROOM.search(blob) is None
+    for jargon in ("iRFak", "tRMin", "lRoot", "cRootMax", "STANMOD", "CXTFIT", "validação usa"):
+        assert jargon not in blob, jargon
 
 
 def test_step1_has_no_scenario_selector() -> None:
@@ -176,7 +177,8 @@ def test_step1_has_no_scenario_selector() -> None:
     assert "scenario-" not in css
     assert "Nós da malha" not in soil
     assert "mesh-nodes" not in soil
-    assert 'const [dzCm, setDzCm] = useState("1")' in page
+    assert "dz_cm" not in soil
+    assert "vg_l" not in soil
     assert not (_ROOT / "packages/hydrus-core/hydrus_core/field_help.py").exists()
     assert not (_ROOT / "frontend/lib/helpFallback.json").exists()
     for path in (
@@ -204,19 +206,17 @@ def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
     assert "useDualKc && <p className=\"field-hint\">Solo nu antes do plantio.</p>" in soil
     assert "calendarOn" in soil
     assert "<summary>Avançado</summary>" in soil
-    assert "A tortuosidade altera fortemente a evaporação." in soil
-    assert 'helpKey="dz_cm"' in soil
     assert 'helpKey="fed_h1"' in soil
+    assert 'helpKey="dz_cm"' not in soil
+    assert 'helpKey="vg_l"' not in soil
+    assert 'helpKey="stage_lengths"' not in soil
     assert "obrigatório" not in water
     assert "<summary>Opções dos gráficos</summary>" in water
-    assert "<summary>Avançado</summary>" in water
-    assert 'helpKey="top_bc"' in water
-    assert 'helpKey="time_unit"' in water
-    assert 'helpKey="ic_mode"' in water
-    assert "Concentração na água de entrada (substitui a dose)" in nutrients
-    assert "substitui a dose do fertilizante para todos os nutrientes" in nutrients
-    assert "Massa molar do outro soluto" in nutrients
-    assert 'concUnit === "mmol_l" && customActive' in nutrients
+    assert 'helpKey="top_bc"' not in water
+    assert 'helpKey="time_unit"' not in water
+    assert 'helpKey="ic_mode"' not in water
+    assert "inlet_conc" not in nutrients
+    assert "molar_mass" not in nutrients
     assert "kg/ha = mg/L" not in nutrients
     assert 'helpKey="disp_tab"' in nutrients
     assert "col-disp" not in nutrients
@@ -261,9 +261,9 @@ def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
     assert "Erro de balanço de" in results
     assert "runoff_mm > 0.05" in results
     assert "after_harvest: afterHarvest" in page
-    assert "dz_cm:" in page
-    assert "inlet_conc:" in page
-    assert "molar_mass_g_mol:" in page
+    assert "dz_cm:" not in page
+    assert "inlet_conc:" not in page
+    assert "molar_mass_g_mol:" not in page
     for path in (soil, water, nutrients, results, page):
         assert _CLASSROOM.search(path) is None
 

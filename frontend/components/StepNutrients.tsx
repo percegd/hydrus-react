@@ -118,12 +118,6 @@ type Props = {
   setReleaseType: (v: string) => void;
   releaseDays: string;
   setReleaseDays: (v: string) => void;
-  inletConc: string;
-  setInletConc: (v: string) => void;
-  concUnit: string;
-  setConcUnit: (v: string) => void;
-  molarMass: string;
-  setMolarMass: (v: string) => void;
 };
 
 function FlaskIcon() {
@@ -182,9 +176,7 @@ export default function StepNutrients(props: Props) {
     fertContinuous, setFertContinuous,
     releaseType, setReleaseType,
     releaseDays, setReleaseDays,
-    inletConc, setInletConc, concUnit, setConcUnit, molarMass, setMolarMass,
   } = props;
-  const customActive = rows.some((r) => r.custom && r.active);
 
   const catalog = FERTILIZERS.commercial;
   const [fertKey, setFertKey] = useState("polialita");
@@ -354,23 +346,6 @@ export default function StepNutrients(props: Props) {
                 ) : null)}
               </div>
             )}
-            <div className="form-row">
-              <Field label="Concentração na água de entrada (substitui a dose)" helpKey="inlet_conc">
-                <input value={inletConc} onChange={(e) => setInletConc(e.target.value)} inputMode="decimal" placeholder="vazio = usar a dose" />
-              </Field>
-              <Field label="Unidade" helpKey="inlet_conc">
-                <select value={concUnit} onChange={(e) => setConcUnit(e.target.value)}>
-                  <option value="mg_l">mg/L (ppm)</option>
-                  <option value="mmol_l">mmol/L</option>
-                </select>
-              </Field>
-              {concUnit === "mmol_l" && customActive && (
-                <Field label="Massa molar do outro soluto [g/mol]" helpKey="molar_mass">
-                  <input value={molarMass} onChange={(e) => setMolarMass(e.target.value)} inputMode="decimal" placeholder="ex.: 79,9" />
-                </Field>
-              )}
-            </div>
-            <p className="ext-warn">Preencher a concentração substitui a dose do fertilizante para todos os nutrientes.</p>
           </details>
 
           <div className="step-section-title"><span className="help-section-title">Posicionamento do adubo no solo <HelpIcon helpKey="placement_mode" /></span></div>

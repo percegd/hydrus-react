@@ -12,7 +12,6 @@ import {
   dayOfYear,
   durationPhrase,
   laminaWindowIssue,
-  normalizeTimeUnit,
   seriesPeriodSummary,
   seriesWindowIssue,
   splitDayOfYear,
@@ -100,25 +99,9 @@ type Props = {
   setPrintDays: (v: string) => void;
   printDaysEdited: boolean;
   restorePrintDays: () => void;
-  timeUnit: string;
-  setTimeUnit: (v: string) => void;
-  topBc: string;
-  setTopBc: (v: string) => void;
-  hTop: string;
-  setHTop: (v: string) => void;
-  fluxTop: string;
-  setFluxTop: (v: string) => void;
-  icMode: string;
-  setIcMode: (v: string) => void;
-  hInit: string;
-  setHInit: (v: string) => void;
-  icTable: string;
-  setIcTable: (v: string) => void;
-  icKind: string;
-  setIcKind: (v: string) => void;
 };
 
-const PRINT_DAYS_NOTE = "Instantes da simulação em que os perfis de umidade e concentração são desenhados nos gráficos. Preenchido automaticamente conforme o período.";
+const PRINT_DAYS_NOTE = "Dias da simulação em que os perfis de umidade e concentração são desenhados nos gráficos. Preenchido automaticamente conforme o período.";
 
 function PrintDaysField({
   label,
@@ -236,8 +219,6 @@ function SimulationPeriod({
   seriesLength,
   days,
   setDays,
-  timeUnit,
-  setTimeUnit,
 }: {
   series: boolean;
   repeat: boolean;
@@ -252,8 +233,6 @@ function SimulationPeriod({
   seriesLength: number;
   days: string;
   setDays: (v: string) => void;
-  timeUnit: string;
-  setTimeUnit: (v: string) => void;
 }) {
   const startDoy = parseFloat(String(analysisStart).replace(",", "."));
   const endDoy = parseFloat(String(analysisEnd).replace(",", "."));
@@ -269,10 +248,9 @@ function SimulationPeriod({
   const issue = series ? seriesWindowIssue(start, end, { maxDays, seriesLength, repeat }) : null;
   const summary = series && !issue ? seriesPeriodSummary(start, end) : "";
   const duration = parseFloat(String(days).replace(",", "."));
-  const unit = normalizeTimeUnit(timeUnit);
   const laminaIssue = series ? null : laminaWindowIssue(duration);
   const laminaSummary = !series && !laminaIssue && Number.isFinite(duration) && duration > 0
-    ? durationPhrase(duration, unit)
+    ? durationPhrase(duration, "days")
     : "";
   return (
     <section className="sim-period" aria-label="Período da simulação">
@@ -312,15 +290,8 @@ function SimulationPeriod({
       ) : (
         <>
           <div className="form-row">
-            <Field label="Duração" helpKey="total_days">
+            <Field label="Duração [dias]" helpKey="total_days">
               <input value={days} onChange={(e) => setDays(e.target.value)} inputMode="decimal" />
-            </Field>
-            <Field label="Unidade de tempo" helpKey="time_unit">
-              <select value={timeUnit} onChange={(e) => setTimeUnit(e.target.value)}>
-                <option value="days">Dias</option>
-                <option value="hours">Horas</option>
-                <option value="minutes">Minutos</option>
-              </select>
             </Field>
           </div>
           {laminaIssue ? <p className="error-text">{laminaIssue}</p> : laminaSummary && <p className="sim-period-summary">{laminaSummary}</p>}
@@ -420,11 +391,7 @@ export default function StepWater(props: Props) {
     useDualKc, activeDay1, kcbDay1, keDay1, etVaries,
     analysisStart, setAnalysisStart, analysisEnd, setAnalysisEnd,
     startYear, setStartYear, endYear, setEndYear, printDays, setPrintDays, printDaysEdited, restorePrintDays,
-    timeUnit, setTimeUnit, topBc, setTopBc, hTop, setHTop, fluxTop, setFluxTop,
-    icMode, setIcMode, hInit, setHInit, icTable, setIcTable, icKind, setIcKind,
   } = props;
-  const timeWord = timeUnit === "hours" ? "horas" : timeUnit === "minutes" ? "minutos" : "dias";
-  const fluxUnit = timeUnit === "hours" ? "cm/h" : timeUnit === "minutes" ? "cm/min" : "cm/dia";
   const [hubError, setHubError] = useState("");
   const [seriesInfo, setSeriesInfo] = useState(() => {
     const opened = climateSeries(hubKey, hubScenario);
@@ -555,26 +522,18 @@ export default function StepWater(props: Props) {
         seriesLength={climateRows.length}
         days={days}
         setDays={setDays}
-        timeUnit={timeUnit}
-        setTimeUnit={setTimeUnit}
       />
 
       {isUniform && (
         <>
-          {(topBc === "atmospheric" || icMode === "moisture") && (
-            <div className="form-row" style={{ marginTop: 16 }}>
-              {topBc === "atmospheric" && (
-                <Field label="Lâmina de Chuva / Irrigação [mm]" helpKey="rain_mm">
-                  <input value={rainMm} onChange={(e) => setRainMm(e.target.value)} inputMode="decimal" />
-                </Field>
-              )}
-              {icMode === "moisture" && (
-                <Field label="Umidade Prévia do Solo [% do intervalo residual→CC]" helpKey="moisture">
-                  <input value={moisture} onChange={(e) => setMoisture(e.target.value)} inputMode="decimal" />
-                </Field>
-              )}
-            </div>
-          )}
+          <div className="form-row" style={{ marginTop: 16 }}>
+            <Field label="Lâmina de Chuva / Irrigação [mm]" helpKey="rain_mm">
+              <input value={rainMm} onChange={(e) => setRainMm(e.target.value)} inputMode="decimal" />
+            </Field>
+            <Field label="Umidade Prévia do Solo [% do intervalo residual→CC]" helpKey="moisture">
+              <input value={moisture} onChange={(e) => setMoisture(e.target.value)} inputMode="decimal" />
+            </Field>
+          </div>
           <div className="step-section-title">Evapotranspiração</div>
           <div className="form-row">
             <Field label="ET0 - Evapotranspiração de referência [mm/dia]" helpKey="et0">
@@ -614,59 +573,10 @@ export default function StepWater(props: Props) {
             </div>
           )}
           <details className="advanced-block">
-            <summary>Avançado</summary>
-            <div className="form-row">
-              <Field label="Contorno no topo" helpKey="top_bc">
-                <select value={topBc} onChange={(e) => setTopBc(e.target.value)}>
-                  <option value="atmospheric">Atmosférica (chuva/irrigação)</option>
-                  <option value="head">Carga de pressão prescrita</option>
-                  <option value="flux">Fluxo constante prescrito</option>
-                </select>
-              </Field>
-            </div>
-            <div className="form-row">
-              {topBc === "head" && (
-                <Field label="Carga h no topo [cm]" helpKey="h_top">
-                  <input value={hTop} onChange={(e) => setHTop(e.target.value)} inputMode="decimal" />
-                </Field>
-              )}
-              {topBc === "flux" && (
-                <Field label={`Fluxo prescrito [${fluxUnit}]`} helpKey="flux_top">
-                  <input value={fluxTop} onChange={(e) => setFluxTop(e.target.value)} inputMode="decimal" />
-                </Field>
-              )}
-              <Field label="Condição inicial" helpKey="ic_mode">
-                <select value={icMode} onChange={(e) => setIcMode(e.target.value)}>
-                  <option value="moisture">Umidade (% residual→CC)</option>
-                  <option value="head">Pressão h uniforme</option>
-                  <option value="table">Tabela profundidade</option>
-                </select>
-              </Field>
-              {icMode === "head" && (
-                <Field label="h inicial [cm]" helpKey="ic_head">
-                  <input value={hInit} onChange={(e) => setHInit(e.target.value)} inputMode="decimal" />
-                </Field>
-              )}
-            </div>
-            {icMode === "table" && (
-              <div className="form-row">
-                <Field label="Tabela (profundidade, valor)" helpKey="ic_head">
-                  <textarea value={icTable} onChange={(e) => setIcTable(e.target.value)} rows={4} placeholder={"0, -100\n70, -100"} />
-                </Field>
-                <Field label="Valor da tabela" helpKey="ic_head">
-                  <select value={icKind} onChange={(e) => setIcKind(e.target.value)}>
-                    <option value="h">h [cm]</option>
-                    <option value="theta">θ [cm³/cm³]</option>
-                  </select>
-                </Field>
-              </div>
-            )}
-          </details>
-          <details className="advanced-block">
             <summary>Opções dos gráficos</summary>
             <div className="form-row" style={{ alignItems: "flex-start" }}>
               <PrintDaysField
-                label={timeUnit === "days" ? "Dias de leitura [dias]" : `Tempos de leitura [${timeWord}]`}
+                label="Dias de leitura [dias]"
                 value={printDaysLamina}
                 onChange={setPrintDaysLamina}
                 edited={printDaysLaminaEdited}

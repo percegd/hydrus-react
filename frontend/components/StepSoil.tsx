@@ -28,8 +28,6 @@ type Props = {
   setCropH4: (v: string) => void;
   depthCm: string;
   setDepthCm: (v: string) => void;
-  dzCm: string;
-  setDzCm: (v: string) => void;
   rootDepthCm: string;
   setRootDepthCm: (v: string) => void;
   thetaR: string;
@@ -44,8 +42,6 @@ type Props = {
   setKs: (v: string) => void;
   bulk: string;
   setBulk: (v: string) => void;
-  vgL: string;
-  setVgL: (v: string) => void;
   soilEdited: boolean;
   onRestoreSoil: () => void;
   soilIssues: string[];
@@ -55,18 +51,6 @@ type Props = {
   setCropAgeDap: (v: string) => void;
   plantingDay: string;
   setPlantingDay: (v: string) => void;
-  rootGrowth: string;
-  setRootGrowth: (v: string) => void;
-  measuredRoot: string;
-  setMeasuredRoot: (v: string) => void;
-  stageLengths: string[];
-  setStageLengths: (v: string[]) => void;
-  kcbIni: string;
-  setKcbIni: (v: string) => void;
-  kcbMid: string;
-  setKcbMid: (v: string) => void;
-  kcbEnd: string;
-  setKcbEnd: (v: string) => void;
   uptakeCap: boolean;
   setUptakeCap: (v: boolean) => void;
   useDualKc: boolean;
@@ -138,8 +122,6 @@ export default function StepSoil({
   setCropH4,
   depthCm,
   setDepthCm,
-  dzCm,
-  setDzCm,
   rootDepthCm,
   setRootDepthCm,
   thetaR,
@@ -154,8 +136,6 @@ export default function StepSoil({
   setKs,
   bulk,
   setBulk,
-  vgL,
-  setVgL,
   soilEdited,
   onRestoreSoil,
   soilIssues,
@@ -165,18 +145,6 @@ export default function StepSoil({
   setCropAgeDap,
   plantingDay,
   setPlantingDay,
-  rootGrowth,
-  setRootGrowth,
-  measuredRoot,
-  setMeasuredRoot,
-  stageLengths,
-  setStageLengths,
-  kcbIni,
-  setKcbIni,
-  kcbMid,
-  setKcbMid,
-  kcbEnd,
-  setKcbEnd,
   uptakeCap,
   setUptakeCap,
   useDualKc,
@@ -297,20 +265,6 @@ export default function StepSoil({
           />
         </Field>
       </div>
-      <details className="advanced-block">
-        <summary>Avançado</summary>
-        <div className="form-row">
-          <Field label="l - Tortuosidade [-]" helpKey="vg_l">
-            <input value={vgL} onChange={(e) => setVgL(e.target.value)} inputMode="decimal" type="number" step="any" />
-          </Field>
-        </div>
-        <p className="ext-warn">A tortuosidade altera fortemente a evaporação.</p>
-        <div className="form-row">
-          <Field label="Espaçamento da malha, Δz [cm]" helpKey="dz_cm">
-            <input value={dzCm} onChange={(e) => setDzCm(e.target.value)} inputMode="decimal" type="number" min={0.05} step="any" />
-          </Field>
-        </div>
-      </details>
 
       <div className="step-section-title" style={{ marginTop: 28 }}>Cultura (Transpiração e Absorção Radicular)</div>
       <div className="choice-cards" role="radiogroup" aria-label="Modo de cultura">
@@ -393,7 +347,6 @@ export default function StepSoil({
                 <input value={cropH4} onChange={(e) => setCropH4(e.target.value)} inputMode="decimal" type="number" step="any" />
               </Field>
             </div>
-            <p className="ext-warn">O HYDRUS-1D original não possui essa configuração; ativá-la altera os resultados.</p>
             <label className="custom-toggle-chk">
               <input type="checkbox" className="switch" checked={useDualKc} onChange={(e) => setUseDualKc(e.target.checked)} />
               Kc dual FAO-56 (separa evaporação e transpiração)
@@ -449,39 +402,6 @@ export default function StepSoil({
                 )}
                 {cropStartMode === "perennial" && (
                   <p className="field-hint">Perene adulta: Kcb constante e raiz fixa.</p>
-                )}
-                <div className="form-row">
-                  {["Lini", "Ldev", "Lmid", "Lfim"].map((lbl, i) => (
-                    <Field key={lbl} label={`${lbl} [dias]`} helpKey="stage_lengths">
-                      <input value={stageLengths[i] || ""} onChange={(e) => { const v = [...stageLengths]; v[i] = e.target.value; setStageLengths(v); }} inputMode="decimal" type="number" min={0} placeholder="banco" />
-                    </Field>
-                  ))}
-                </div>
-                {useDualKc && (
-                  <div className="form-row">
-                    <Field label="Kcb ini" helpKey="kcb_values">
-                      <input value={kcbIni} onChange={(e) => setKcbIni(e.target.value)} inputMode="decimal" type="number" step="any" placeholder="banco" />
-                    </Field>
-                    <Field label="Kcb méd" helpKey="kcb_values">
-                      <input value={kcbMid} onChange={(e) => setKcbMid(e.target.value)} inputMode="decimal" type="number" step="any" placeholder="banco" />
-                    </Field>
-                    <Field label="Kcb fim" helpKey="kcb_values">
-                      <input value={kcbEnd} onChange={(e) => setKcbEnd(e.target.value)} inputMode="decimal" type="number" step="any" placeholder="banco" />
-                    </Field>
-                  </div>
-                )}
-                {growingRoot && (
-                  <div className="form-row">
-                    <Field label="Profundidade atual medida da raiz [cm]" helpKey="measured_root">
-                      <input value={measuredRoot} onChange={(e) => setMeasuredRoot(e.target.value)} inputMode="decimal" type="number" min={0} disabled={cropStartMode !== "established"} placeholder={cropStartMode !== "established" ? "só estabelecida" : "ex.: 30"} />
-                    </Field>
-                    <Field label="Crescimento da raiz" helpKey="root_growth_model">
-                      <select value={rootGrowth} onChange={(e) => setRootGrowth(e.target.value)}>
-                        <option value="linear">Linear (FAO-56)</option>
-                        <option value="logistic">Logístico Verhulst-Pearl (HYDRUS-1D)</option>
-                      </select>
-                    </Field>
-                  </div>
                 )}
                 {preview && <p className="field-hint" aria-live="polite">{preview}</p>}
               </>

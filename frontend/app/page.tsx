@@ -56,7 +56,6 @@ const DEFAULTS = {
   vgN: formatCatalog(defaultSoil.n, 3),
   ks: formatCatalog(defaultSoil.ks, 2),
   bulk: formatCatalog(defaultSoil.bulk_density, 2),
-  vgL: formatCatalog(defaultSoil.l ?? 0.5, 2),
   cropMode: "sem",
   crop: defaultCrop.key,
   cropName: defaultCrop.name,
@@ -179,7 +178,6 @@ export default function Home() {
   const [vgN, setVgN] = useState(DEFAULTS.vgN);
   const [ks, setKs] = useState(DEFAULTS.ks);
   const [bulk, setBulk] = useState(DEFAULTS.bulk);
-  const [vgL, setVgL] = useState(DEFAULTS.vgL);
   const [kdInfo, setKdInfo] = useState(() => kdInfoFor(DEFAULTS.soil));
   const [cropMode, setCropModeState] = useState(DEFAULTS.cropMode);
   const [crop, setCrop] = useState(DEFAULTS.crop);
@@ -195,12 +193,6 @@ export default function Home() {
   const [cropAgeDap, setCropAgeDap] = useState("");
   const [plantingDay, setPlantingDay] = useState("");
   const [afterHarvest, setAfterHarvest] = useState("bare");
-  const [rootGrowth, setRootGrowth] = useState("linear");
-  const [measuredRoot, setMeasuredRoot] = useState("");
-  const [stageLengths, setStageLengths] = useState<string[]>(["", "", "", ""]);
-  const [kcbIni, setKcbIni] = useState("");
-  const [kcbMid, setKcbMid] = useState("");
-  const [kcbEnd, setKcbEnd] = useState("");
   const [uptakeCap, setUptakeCap] = useState(false);
   const [useDualKc, setUseDualKc] = useState(false);
   const [growingRoot, setGrowingRoot] = useState(false);
@@ -211,18 +203,6 @@ export default function Home() {
   const [depthCm, setDepthCm] = useState(DEFAULTS.depthCm);
   const [rootDepthCm, setRootDepthCm] = useState(DEFAULTS.rootDepthCm);
   const [days, setDays] = useState(DEFAULTS.days);
-  const [dzCm, setDzCm] = useState("1");
-  const [timeUnit, setTimeUnit] = useState("days");
-  const [topBc, setTopBc] = useState("atmospheric");
-  const [hTop, setHTop] = useState("0");
-  const [fluxTop, setFluxTop] = useState("1");
-  const [icMode, setIcMode] = useState("moisture");
-  const [hInit, setHInit] = useState("-100");
-  const [icTable, setIcTable] = useState("");
-  const [icKind, setIcKind] = useState("h");
-  const [inletConc, setInletConc] = useState("");
-  const [concUnit, setConcUnit] = useState("mg_l");
-  const [molarMass, setMolarMass] = useState("");
   const [rainMode, setRainMode] = useState<RainMode>(DEFAULTS.rainMode);
   const [rainMm, setRainMm] = useState(DEFAULTS.rainMm);
   const [moisture, setMoisture] = useState(DEFAULTS.moisture);
@@ -389,7 +369,6 @@ export default function Home() {
     setVgN(formatCatalog(found.n, 3));
     setKs(formatCatalog(found.ks, 2));
     setBulk(formatCatalog(found.bulk_density, 2));
-    setVgL(formatCatalog(found.l ?? 0.5, 2));
   }
 
   function handleDepthChange(nextDepth: string) {
@@ -455,9 +434,6 @@ export default function Home() {
     setCropAgeDap(DAP_DEFAULTS[key] || "");
     setPlantingDay("");
     setAfterHarvest(key === "cana_de_acucar" ? "repeat" : "bare");
-    setMeasuredRoot("");
-    setStageLengths(["", "", "", ""]);
-    setKcbIni(""); setKcbMid(""); setKcbEnd("");
   }
 
   function openValidation(issues: string[]) {
@@ -571,16 +547,6 @@ export default function Home() {
     const relDays = num(releaseDays, 60);
     const unnamedCustom = !waterOnly && rows.some((r) => r.custom && r.active && !String(r.name).trim());
     if (unnamedCustom) { openValidation(["Outro soluto: informe o nome/símbolo da espécie (ex: Br⁻, Cl⁻, Atrazina) ou desmarque a linha."]); return; }
-    const inletNum = parseFloat(String(inletConc).replace(",", "."));
-    const hasInlet = Number.isFinite(inletNum) && inletNum >= 0 && String(inletConc).trim() !== "";
-    const customNeedsMolar = !waterOnly && concUnit === "mmol_l" && hasInlet && rows.some((r) => r.custom && r.active);
-    if (customNeedsMolar) {
-      const molarNum = parseFloat(String(molarMass).replace(",", "."));
-      if (!Number.isFinite(molarNum) || molarNum <= 0) {
-        openValidation(["Outro soluto: informe a massa molar (g/mol) para converter mmol/L."]);
-        return;
-      }
-    }
     const solutes = waterOnly ? [] : rows
       .filter((r) => r.active)
       .map((r) => {
@@ -592,11 +558,10 @@ export default function Home() {
           dispersivity_cm: dispNum > 0 ? dispNum : dispDefault,
           initial_residual_mg_dm3: r.res === "" ? 0 : num(r.res, 0),
           release_type: relType, release_days: relDays,
-          ...(hasInlet ? { inlet_conc: inletNum } : {}),
         };
       })
-      .filter((s) => s.symbol && (s.dose_kg_ha > 0 || hasInlet));
-    if (!waterOnly && !solutes.length) { openValidation(["Modo de simulação: modo 'Água + nutrientes' exige ao menos um soluto com dose > 0 ou concentração na água de entrada. Marque um nutriente ou troque para 'Somente água'."]); return; }
+      .filter((s) => s.symbol && s.dose_kg_ha > 0);
+    if (!waterOnly && !solutes.length) { openValidation(["Modo de simulação: modo 'Água + nutrientes' exige ao menos um soluto com dose > 0. Marque um nutriente ou troque para 'Somente água'."]); return; }
     let print_days: number[] | undefined;
     let obs_depths_cm: number[] | undefined;
     let analysis_start_day = 1;
@@ -631,7 +596,7 @@ export default function Home() {
     setResultPeriod(buildResultPeriod({
       series: seriesMode,
       laminaDuration: total_days,
-      timeUnit: seriesMode ? "days" : timeUnit,
+      timeUnit: "days",
       applicationDay: waterOnly ? null : num(appDayEff, 0),
       start: periodPointStart,
       end: periodPointEnd,
@@ -687,13 +652,6 @@ export default function Home() {
       if (ok) fertilizer = { fert_key: lastFert.fert_key, gross_dose: lastFert.gross_dose };
     }
     try {
-      const stageArr = isCom ? stageLengths.map((s) => numOrNull(s)).filter((v): v is number => v !== null) : [];
-      if (isCom && stageArr.length > 0 && stageArr.length < 4) {
-        stopPolling();
-        setJobState("");
-        openValidation(["Durações dos estádios: preencha os 4 valores (Lini, Ldev, Lmid, Lfim) ou deixe todos em branco para usar o banco."]);
-        return;
-      }
       const catalog = soils.find((s) => s.key === soil);
       const soilOverridePayload = (() => {
         if (!catalog) return null;
@@ -704,7 +662,6 @@ export default function Home() {
           ["n", vgN, catalog.n, 3],
           ["ks", ks, catalog.ks, 2],
           ["bulk_density", bulk, catalog.bulk_density, 2],
-          ["l", vgL, catalog.l ?? 0.5, 2],
         ];
         const out: Record<string, number> = {};
         for (const [key, raw, base, digits] of pairs) {
@@ -729,12 +686,6 @@ export default function Home() {
           crop_age_dap: cropAgeDap.trim() === "" ? null : num(cropAgeDap, 0),
           planting_day: plantForRequest,
           after_harvest: afterHarvest || null,
-          root_growth_model: rootGrowth || "linear",
-          measured_root_depth_cm: measuredRoot.trim() === "" ? null : num(measuredRoot, 0),
-          stage_lengths_days: stageArr.length === 4 ? stageArr : null,
-          kcb_ini: kcbIni.trim() === "" ? null : num(kcbIni, 0),
-          kcb_mid: kcbMid.trim() === "" ? null : num(kcbMid, 0),
-          kcb_end: kcbEnd.trim() === "" ? null : num(kcbEnd, 0),
           uptake_cap: uptakeCap,
           use_dual_kc: useDualKc,
           growing_root: growingRoot,
@@ -746,28 +697,8 @@ export default function Home() {
           bare_after_harvest: false,
         }),
         depth_cm: depthVal,
-        dz_cm: num(dzCm, 1),
         root_depth_cm: isCom ? num(rootDepthCm, rootFallback) : null,
         total_days,
-        time_unit: rainMode === "uniform" ? timeUnit : "days",
-        top_bc: rainMode === "uniform" ? topBc : "atmospheric",
-        ...(rainMode === "uniform" && topBc === "head" ? { h_top_cm: num(hTop, 0) } : {}),
-        ...(rainMode === "uniform" && topBc === "flux" ? { flux_top: num(fluxTop, 0) } : {}),
-        ic_mode: rainMode === "uniform" ? icMode : "moisture",
-        ...(rainMode === "uniform" && icMode === "head" ? { initial_head_cm: num(hInit, -100) } : {}),
-        ...(rainMode === "uniform" && icMode === "table" ? {
-          initial_profile_kind: icKind,
-          initial_profile: icTable.split(/\n+/).map((line) => {
-            const bits = line.split(/[\s,;]+/).filter(Boolean);
-            if (bits.length < 2) return null;
-            const depth_cm = Number(bits[0].replace(",", "."));
-            const value = Number(bits[1].replace(",", "."));
-            if (!Number.isFinite(depth_cm) || !Number.isFinite(value)) return null;
-            return { depth_cm, value };
-          }).filter((p): p is { depth_cm: number; value: number } => p !== null),
-        } : {}),
-        conc_unit: concUnit,
-        ...(String(molarMass).trim() ? { molar_mass_g_mol: num(molarMass, 0) } : {}),
         rain_mm: num(rainMm, 0), rain_series,
         initial_moisture_pct: num(moisture, 80),
         seasonal_initial_moisture_pct: num(seasonalMoisture, 100),
@@ -968,9 +899,8 @@ export default function Home() {
     || valueDiffers(vgN, catalogSoil.n, 3)
     || valueDiffers(ks, catalogSoil.ks, 2)
     || valueDiffers(bulk, catalogSoil.bulk_density, 2)
-    || valueDiffers(vgL, catalogSoil.l ?? 0.5, 2)
   );
-  const soilIssues = soilHydraulicIssues({ thetaR, thetaS, alpha: vgAlpha, n: vgN, ks, bulk, l: vgL });
+  const soilIssues = soilHydraulicIssues({ thetaR, thetaS, alpha: vgAlpha, n: vgN, ks, bulk, l: String(catalogSoil?.l ?? 0.5) });
   const resultsWaterOnly = result ? (result.water_only || !result.solutes?.length) : waterOnly;
   const headerTitle = step === 4 && resultsWaterOnly
     ? "Resultados da Modelagem Física 1D — Fluxo de Água"
@@ -994,7 +924,6 @@ export default function Home() {
     const sym = r.custom ? String(r.name).trim() : r.symbol;
     return [sym, { kd: r.kd, residual: r.res }];
   }));
-  const previewStageArr = stageLengths.map((s) => { const v = parseFloat(String(s).replace(",", ".")); return Number.isFinite(v) ? v : null; }).filter((v): v is number => v !== null);
   const previewTotalDays = (rainMode === "hub" || rainMode === "upload")
     ? Math.max(1, periodDuration(
       { year: Math.round(num(periodStartYear, 1)), doy: Math.round(num(analysisStart, 1)) },
@@ -1009,12 +938,6 @@ export default function Home() {
     crop_age_dap: isCom && cropAgeDap.trim() !== "" ? num(cropAgeDap, 0) : null,
     planting_day: isCom && plantingDay.trim() !== "" ? Math.round(num(plantingDay, 0)) : null,
     after_harvest: isCom ? afterHarvest || null : null,
-    root_growth_model: rootGrowth || "linear",
-    measured_root_depth_cm: isCom && measuredRoot.trim() !== "" ? num(measuredRoot, 0) : null,
-    stage_lengths_days: previewStageArr.length === 4 ? previewStageArr : null,
-    kcb_ini: kcbIni.trim() !== "" ? num(kcbIni, 0) : null,
-    kcb_mid: kcbMid.trim() !== "" ? num(kcbMid, 0) : null,
-    kcb_end: kcbEnd.trim() !== "" ? num(kcbEnd, 0) : null,
     uptake_cap: uptakeCap,
     use_dual_kc: useDualKc,
     growing_root: growingRoot,
@@ -1069,8 +992,6 @@ export default function Home() {
                 setCropH4={setCropH4}
                 depthCm={depthCm}
                 setDepthCm={handleDepthChange}
-                dzCm={dzCm}
-                setDzCm={setDzCm}
                 rootDepthCm={rootDepthCm}
                 setRootDepthCm={setRootDepthCm}
                 thetaR={thetaR}
@@ -1085,8 +1006,6 @@ export default function Home() {
                 setKs={setKs}
                 bulk={bulk}
                 setBulk={setBulk}
-                vgL={vgL}
-                setVgL={setVgL}
                 soilEdited={soilEdited}
                 onRestoreSoil={() => {
                   const found = soils.find((s) => s.key === soil);
@@ -1099,18 +1018,6 @@ export default function Home() {
                 setCropAgeDap={handleCropAgeDapChange}
                 plantingDay={plantingDay}
                 setPlantingDay={handlePlantingDayChange}
-                rootGrowth={rootGrowth}
-                setRootGrowth={setRootGrowth}
-                measuredRoot={measuredRoot}
-                setMeasuredRoot={setMeasuredRoot}
-                stageLengths={stageLengths}
-                setStageLengths={setStageLengths}
-                kcbIni={kcbIni}
-                setKcbIni={setKcbIni}
-                kcbMid={kcbMid}
-                setKcbMid={setKcbMid}
-                kcbEnd={kcbEnd}
-                setKcbEnd={setKcbEnd}
                 uptakeCap={uptakeCap}
                 setUptakeCap={setUptakeCap}
                 useDualKc={useDualKc}
@@ -1151,12 +1058,6 @@ export default function Home() {
                 setReleaseType={setReleaseType}
                 releaseDays={releaseDays}
                 setReleaseDays={setReleaseDays}
-                inletConc={inletConc}
-                setInletConc={setInletConc}
-                concUnit={concUnit}
-                setConcUnit={setConcUnit}
-                molarMass={molarMass}
-                setMolarMass={setMolarMass}
               />
             )}
 
@@ -1211,22 +1112,6 @@ export default function Home() {
                 restorePrintDaysLamina={restoreLaminaPrintDays}
                 obsDepths={obsDepths}
                 setObsDepths={setObsDepths}
-                timeUnit={timeUnit}
-                setTimeUnit={setTimeUnit}
-                topBc={topBc}
-                setTopBc={setTopBc}
-                hTop={hTop}
-                setHTop={setHTop}
-                fluxTop={fluxTop}
-                setFluxTop={setFluxTop}
-                icMode={icMode}
-                setIcMode={setIcMode}
-                hInit={hInit}
-                setHInit={setHInit}
-                icTable={icTable}
-                setIcTable={setIcTable}
-                icKind={icKind}
-                setIcKind={setIcKind}
                 useDualKc={useDualKc}
                 activeDay1={cropPreview?.active_day1 !== false}
                 kcbDay1={cropPreview?.kcb_day1 ?? null}
