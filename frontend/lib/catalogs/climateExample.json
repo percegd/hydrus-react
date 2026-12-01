@@ -1,0 +1,36 @@
+{
+  "headers": [
+    "Dia",
+    "Chuva (mm)",
+    "ET0 (mm/dia)"
+  ],
+  "rows": [
+    {
+      "day": 1,
+      "rain_mm": 0.0,
+      "et0_mm": 4.0
+    },
+    {
+      "day": 2,
+      "rain_mm": 0.0,
+      "et0_mm": 4.0
+    },
+    {
+      "day": 3,
+      "rain_mm": 0.0,
+      "et0_mm": 4.0
+    },
+    {
+      "day": 4,
+      "rain_mm": 0.0,
+      "et0_mm": 4.0
+    },
+    {
+      "day": 5,
+      "rain_mm": 0.0,
+      "et0_mm": 4.0
+    }
+  ],
+  "filename": "serie_exemplo.csv",
+  "csv": "Dia,Chuva (mm),ET0 (mm/dia)\n1,0.0,4.0\n2,0.0,4.0\n3,0.0,4.0\n4,0.0,4.0\n5,0.0,4.0\n"
+}

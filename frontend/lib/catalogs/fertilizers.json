@@ -1,0 +1,232 @@
+{
+  "commercial": [
+    {
+      "key": "polialita",
+      "label": "Polialita / Polissulfato (11.6% K, 19.2% S, 12.2% Ca, 3.6% Mg)",
+      "name": "Polialita / Polissulfato (K2Ca2Mg(SO4)4 · 2H2O)",
+      "nutrient_pcts": {
+        "N": 0.0,
+        "K": 11.6,
+        "P": 0.0,
+        "S": 19.2,
+        "Ca": 12.2,
+        "Mg": 3.6
+      },
+      "descr": "Fertilizante multinutriente natural de liberação gradual prolongada."
+    },
+    {
+      "key": "kcl",
+      "label": "Cloreto de Potássio - KCl 00-00-60 (49.8% K)",
+      "name": "Cloreto de Potássio - KCl (00-00-60)",
+      "nutrient_pcts": {
+        "N": 0.0,
+        "K": 49.8,
+        "P": 0.0,
+        "S": 0.0,
+        "Ca": 0.0,
+        "Mg": 0.0
+      },
+      "descr": "Fonte padrão de potássio na agricultura brasileira. Alta solubilidade."
+    },
+    {
+      "key": "kcl_gesso",
+      "label": "KCl + Gesso Agrícola (24.9% K, 9% Ca, 7.5% S)",
+      "name": "KCl + Gesso Agrícola (Blend Condicionador)",
+      "nutrient_pcts": {
+        "N": 0.0,
+        "K": 24.9,
+        "P": 0.0,
+        "S": 7.5,
+        "Ca": 9.0,
+        "Mg": 0.0
+      },
+      "descr": "Mistura física/blend para condicionamento de subsuperfície com fornecimento de K, Ca e S."
+    },
+    {
+      "key": "ureia",
+      "label": "Ureia Convencional ou Protegida (45% N)",
+      "name": "Ureia Protegida ou Convencional (45-00-00)",
+      "nutrient_pcts": {
+        "N": 45.0,
+        "K": 0.0,
+        "P": 0.0,
+        "S": 0.0,
+        "Ca": 0.0,
+        "Mg": 0.0
+      },
+      "descr": "Fonte de alta concentração em N. Solúvel, transforma-se rapidamente em nitrato."
+    },
+    {
+      "key": "kmag",
+      "label": "K-Mag / Sulpomag (18.3% K, 10.8% Mg, 22% S)",
+      "name": "K-Mag / Sulpomag (00-00-22 + 11% Mg + 22% S)",
+      "nutrient_pcts": {
+        "N": 0.0,
+        "K": 18.3,
+        "P": 0.0,
+        "S": 22.0,
+        "Ca": 0.0,
+        "Mg": 10.8
+      },
+      "descr": "Duplo sulfato de potássio e magnésio, fonte solúvel sem cloro."
+    },
+    {
+      "key": "map",
+      "label": "MAP - Fosfato Monoamônico 11-52-00 (22.7% P + 11% N)",
+      "name": "MAP - Fosfato Monoamônico (11-52-00)",
+      "nutrient_pcts": {
+        "N": 11.0,
+        "K": 0.0,
+        "P": 22.7,
+        "S": 0.0,
+        "Ca": 0.0,
+        "Mg": 0.0
+      },
+      "descr": "Fonte de alta concentração em fósforo com arranque de nitrogênio."
+    },
+    {
+      "key": "ssp",
+      "label": "Superfosfato Simples - SSP 00-18-00 (7.9% P, 16% Ca, 10% S)",
+      "name": "Superfosfato Simples - SSP (00-18-00)",
+      "nutrient_pcts": {
+        "N": 0.0,
+        "K": 0.0,
+        "P": 7.9,
+        "S": 10.0,
+        "Ca": 16.0,
+        "Mg": 0.0
+      },
+      "descr": "Fonte fosfatada com Ca e S; solubilidade moderada."
+    },
+    {
+      "key": "tsp",
+      "label": "Superfosfato Triplo - TSP 00-46-00 (20.1% P, 10% Ca)",
+      "name": "Superfosfato Triplo - TSP (00-46-00)",
+      "nutrient_pcts": {
+        "N": 0.0,
+        "K": 0.0,
+        "P": 20.1,
+        "S": 0.0,
+        "Ca": 10.0,
+        "Mg": 0.0
+      },
+      "descr": "Fonte fosfatada concentrada sem S."
+    },
+    {
+      "key": "sulfato_amonio",
+      "label": "Sulfato de Amônio (21% N + 24% S)",
+      "name": "Sulfato de Amônio (21-00-00 + 24% S)",
+      "nutrient_pcts": {
+        "N": 21.0,
+        "K": 0.0,
+        "P": 0.0,
+        "S": 24.0,
+        "Ca": 0.0,
+        "Mg": 0.0
+      },
+      "descr": "Excelente fonte combinada de Nitrogênio e Enxofre solúvel."
+    },
+    {
+      "key": "nitrato_amonio",
+      "label": "Nitrato de Amônio (33% N)",
+      "name": "Nitrato de Amônio (33-00-00)",
+      "nutrient_pcts": {
+        "N": 33.0,
+        "K": 0.0,
+        "P": 0.0,
+        "S": 0.0,
+        "Ca": 0.0,
+        "Mg": 0.0
+      },
+      "descr": "Fornece 50% de N na forma nítrica imediata e 50% amoniacal."
+    },
+    {
+      "key": "direto",
+      "label": "Dose Direta do Elemento (Personalizado)",
+      "name": "Dose Direta do Elemento",
+      "nutrient_pcts": {
+        "N": 0.0,
+        "K": 0.0,
+        "P": 0.0,
+        "S": 0.0,
+        "Ca": 0.0,
+        "Mg": 0.0
+      },
+      "descr": "Dose elementar direta, sem conversão por teor."
+    }
+  ],
+  "blend_presets": [
+    {
+      "key": "Polissulfato (blend)",
+      "label": "Polissulfato (blend)",
+      "nutrient_pcts": {
+        "N": 0.0,
+        "K": 25.0,
+        "P": 0.0,
+        "S": 40.0,
+        "Ca": 25.0,
+        "Mg": 8.0
+      }
+    },
+    {
+      "key": "MAP (blend)",
+      "label": "MAP (blend)",
+      "nutrient_pcts": {
+        "N": 22.0,
+        "K": 0.0,
+        "P": 45.0,
+        "S": 0.0,
+        "Ca": 0.0,
+        "Mg": 0.0
+      }
+    },
+    {
+      "key": "K-Mag (blend)",
+      "label": "K-Mag (blend)",
+      "nutrient_pcts": {
+        "N": 0.0,
+        "K": 36.0,
+        "P": 0.0,
+        "S": 44.0,
+        "Ca": 0.0,
+        "Mg": 22.0
+      }
+    },
+    {
+      "key": "Sulfato de Amônio (blend)",
+      "label": "Sulfato de Amônio (blend)",
+      "nutrient_pcts": {
+        "N": 42.0,
+        "K": 0.0,
+        "P": 0.0,
+        "S": 48.0,
+        "Ca": 0.0,
+        "Mg": 0.0
+      }
+    },
+    {
+      "key": "NPK (blend)",
+      "label": "NPK (blend)",
+      "nutrient_pcts": {
+        "N": 50.0,
+        "K": 50.0,
+        "P": 15.0,
+        "S": 0.0,
+        "Ca": 0.0,
+        "Mg": 0.0
+      }
+    },
+    {
+      "key": "KCl (blend)",
+      "label": "KCl (blend)",
+      "nutrient_pcts": {
+        "N": 0.0,
+        "K": 100.0,
+        "P": 0.0,
+        "S": 0.0,
+        "Ca": 0.0,
+        "Mg": 0.0
+      }
+    }
+  ]
+}

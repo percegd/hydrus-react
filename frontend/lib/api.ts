@@ -128,39 +128,15 @@ async function toApiError(r: Response): Promise<ApiError> {
 
 export type HubInfo = { key: string; label: string; name: string; lat: number | null; lon: number | null; mean_annual_mm: number | null };
 export type ClimateRow = { day: number; rain_mm: number; et0_mm: number };
-export type HubSeries = { hub_key: string; hub_label: string; scenario: string; scenario_label: string; year: number | null; days: number; rain_series: number[]; et0_series: number[]; rows: ClimateRow[]; total_rain_mm: number };
-export type ClimateExample = { headers: string[]; rows: ClimateRow[]; filename: string; csv: string };
 export type ClimateParseResult = { rows: ClimateRow[]; records_read: number; total_rain_mm: number; message: string };
 
 export type FertilizerInfo = { key: string; label: string; name: string; nutrient_pcts: Record<string, number>; descr: string };
 export type BlendPresetInfo = { key: string; label: string; nutrient_pcts: Record<string, number> };
 export type FertilizerCatalog = { commercial: FertilizerInfo[]; blend_presets: BlendPresetInfo[] };
-export type FertilizerDoseBody = { fert_key?: string; gross_dose: number; nutrient_symbol?: string; custom_pcts?: Record<string, number>; blend_preset?: string };
-export type FertilizerDoseResult = { fert_key: string; fert_name: string; gross_dose: number; nutrient_pcts: Record<string, number>; elemental_doses: Record<string, number>; message: string };
 export type RosettaResult = { theta_r: number; theta_s: number; alpha: number; n: number; ks: number; bulk_density: number; silt_pct: number; texture: string };
-export type KdEntry = { symbol: string; kd: number; citation: string; description: string; texture?: string | null; langmuir?: Record<string, unknown> | null };
-export type KdResult = { soil_key: string | null; sand_pct: number | null; clay_pct: number | null; texture: string; entries: KdEntry[] };
 
-export const getFertilizers = () => req<FertilizerCatalog>("/fertilizers");
-export const postFertilizerDose = (body: FertilizerDoseBody) =>
-  req<FertilizerDoseResult>("/fertilizers/dose", { method: "POST", body: JSON.stringify(body) });
 export const postRosetta = (body: { sand_pct: number; clay_pct: number; bulk_density?: number }) =>
   req<RosettaResult>("/soils/rosetta", { method: "POST", body: JSON.stringify(body) });
-export const getKd = (params: { soil_key?: string; sand?: number; clay?: number; symbol?: string }) => {
-  const q = new URLSearchParams();
-  if (params.soil_key) q.set("soil_key", params.soil_key);
-  if (params.sand !== undefined) q.set("sand", String(params.sand));
-  if (params.clay !== undefined) q.set("clay", String(params.clay));
-  if (params.symbol) q.set("symbol", params.symbol);
-  const qs = q.toString();
-  return req<KdResult>(`/kd${qs ? `?${qs}` : ""}`);
-};
-
-export const getSoils = () => req<Soil[]>("/soils");
-export const getHubs = () => req<HubInfo[]>("/hubs");
-export const getHubSeries = (key: string, scenario: string) =>
-  req<HubSeries>(`/hubs/${encodeURIComponent(key)}/series?scenario=${encodeURIComponent(scenario)}`);
-export const getClimateExample = () => req<ClimateExample>("/climate/example");
 export const parseClimateFile = async (file: File): Promise<ClimateParseResult> => {
   const form = new FormData();
   form.append("file", file);
@@ -170,7 +146,6 @@ export const parseClimateFile = async (file: File): Promise<ClimateParseResult> 
   }
   return r.json() as Promise<ClimateParseResult>;
 };
-export const getCrops = () => req<Crop[]>("/crops");
 export const postCropPreview = (body: unknown) => req<{ has_cycle: boolean; active_day1: boolean; stage_day1: string; kcb_day1: number | null; ke_day1: number | null; root_day1_cm: number | null; harvest_day_cal: number | null; dap_effective: number | null; remaining_demand_kg_ha: Record<string, number>; hydrus_equiv: Record<string, unknown>; mode?: string | null; after_harvest?: string | null }>("/crops/preview", { method: "POST", body: JSON.stringify(body) });
 export const postSimulate = (body: unknown) => req<SimulateResponse>("/simulate", { method: "POST", body: JSON.stringify(body) });
 export type JobCreated = { job_id: string };

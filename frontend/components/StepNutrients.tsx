@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ApiError, getFertilizers, postFertilizerDose, type FertilizerInfo } from "../lib/api";
+import { useState } from "react";
+import { FERTILIZERS } from "../lib/catalogs";
+import { fertilizerDose } from "../lib/fertilizerDose";
 import HelpIcon from "./HelpIcon";
 
 export type NutrientRow = {
@@ -193,40 +194,25 @@ export default function StepNutrients(props: Props) {
   const mmolL = Number.isFinite(mgL) && molarNum > 0 ? mgL / molarNum : NaN;
   const kgHa = Number.isFinite(mgL) && Number.isFinite(laminaNum) ? mgL * laminaNum * 0.01 : NaN;
 
-  const [catalog, setCatalog] = useState<FertilizerInfo[]>([]);
+  const catalog = FERTILIZERS.commercial;
   const [fertKey, setFertKey] = useState("polialita");
   const [grossDose, setGrossDose] = useState("200");
   const [fertMsg, setFertMsg] = useState("");
   const [fertError, setFertError] = useState("");
-  const [fertBusy, setFertBusy] = useState(false);
   const [fertOpen, setFertOpen] = useState(false);
 
-  useEffect(() => {
-    getFertilizers().then((c) => {
-      setCatalog(c.commercial);
-      if (c.commercial.length > 0) setFertKey(c.commercial[0].key);
-    }).catch(() => {});
-  }, []);
-
-  async function applyFertilizer() {
+  function applyFertilizer() {
     setFertMsg("");
     setFertError("");
     const gross = parseFloat(grossDose.replace(",", "."));
-    if (!Number.isFinite(gross) || gross < 0) {
-      setFertError("Dose bruta deve ser um número ≥ 0.");
+    const res = fertilizerDose(fertKey, gross);
+    if ("error" in res) {
+      setFertError(res.error);
       return;
     }
-    setFertBusy(true);
-    try {
-      const res = await postFertilizerDose({ fert_key: fertKey, gross_dose: gross });
-      onApplyFertilizer(res.elemental_doses, fertKey, gross);
-      setFertMsg(res.message);
-      setFertOpen(false);
-    } catch (e) {
-      setFertError(e instanceof ApiError ? e.message : String(e instanceof Error ? e.message : e));
-    } finally {
-      setFertBusy(false);
-    }
+    onApplyFertilizer(res.elemental_doses, fertKey, gross);
+    setFertMsg(res.message);
+    setFertOpen(false);
   }
 
   function toggleRow(i: number, on: boolean) {
@@ -504,8 +490,8 @@ export default function StepNutrients(props: Props) {
             {fertError && <p className="error-text">{fertError}</p>}
             <div className="modal-actions">
               <button type="button" className="btn-modal-cancel" onClick={() => setFertOpen(false)}>Cancelar</button>
-              <button type="button" className="btn-modal-confirm" onClick={applyFertilizer} disabled={fertBusy}>
-                {fertBusy ? "Aplicando..." : "Confirmar"}
+              <button type="button" className="btn-modal-confirm" onClick={applyFertilizer}>
+                Confirmar
               </button>
             </div>
           </div>
