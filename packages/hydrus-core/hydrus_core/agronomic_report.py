@@ -656,7 +656,7 @@ def generate_advanced_report(
 * **Profundidade do Pico Máximo de Concentração:** **{_fmt_peak(peak)}**
 * **Nutriente Retido na Camada Avaliada (0–{root_z:.0f} cm):** **{retained_pct:.1f}%** ({retained_kg_ha:,.1f} kg/ha de {soluto_ref})
 * **Nutriente Perdido além da Camada Avaliada (Lixiviação):** **{pct:.1f}%** ({lost_kg_ha:,.1f} kg/ha de {soluto_ref}){_upt_line}
-* **Atravessou o fundo do perfil:** **{float(((_nr.get(nutrient_symbol, {}) or {}) if not _is_multi_rep else (_nr.get(_w_sym, {}) or {})).get('leached_bottom_pct', 0.0) or 0.0):.1f}%**
+* **Lixiviado (fundo do perfil):** **{float(((_nr.get(nutrient_symbol, {}) or {}) if not _is_multi_rep else (_nr.get(_w_sym, {}) or {})).get('leached_bottom_pct', 0.0) or 0.0):.1f}%**
 * **Drenagem Profunda Acumulada no Fundo:** {results.q_bottom_cum_cm * 10.0:.1f} mm
 {_hydro_block}
 
@@ -798,12 +798,12 @@ def generate_column_report(
                 _b = float((_d or {}).get("leached_bottom_pct", 0.0) or 0.0)
             except (TypeError, ValueError):
                 _b = 0.0
-            _fundo_col_line += f"\n* **Atravessou o fundo ({_s}):** **{_b:.1f}%** ({_kg_of(_d, 'leached_bottom_kg_ha', _b):.1f} kg/ha)"
+            _fundo_col_line += f"\n* **Lixiviado ({_s}):** **{_b:.1f}%** ({_kg_of(_d, 'leached_bottom_kg_ha', _b):.1f} kg/ha)"
             _cc = _cap_of(_d)
             if _cc > 0.05:
                 _fundo_col_line += f"\n* **Ainda no grânulo, não liberado ({_s}):** **{_cc:.1f}%** ({_kg_of(_d, 'capsule_kg_ha', _cc):.1f} kg/ha)"
     else:
-        _fundo_col_line = f"\n* **Atravessou o fundo (coluna {column_height_cm:.0f} cm):** **{_bot_col:.1f}%** ({_kg_of(_prim_c, 'leached_bottom_kg_ha', _bot_col):.1f} kg/ha)"
+        _fundo_col_line = f"\n* **Lixiviado (coluna {column_height_cm:.0f} cm):** **{_bot_col:.1f}%** ({_kg_of(_prim_c, 'leached_bottom_kg_ha', _bot_col):.1f} kg/ha)"
         _cap_col = _cap_of(_prim_c)
         if _cap_col > 0.05:
             _fundo_col_line += (f"\n* **Ainda no grânulo (não liberado):** "

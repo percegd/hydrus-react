@@ -124,7 +124,6 @@ type Props = {
   setConcUnit: (v: string) => void;
   molarMass: string;
   setMolarMass: (v: string) => void;
-  laminaMm: string;
 };
 
 function FlaskIcon() {
@@ -183,16 +182,9 @@ export default function StepNutrients(props: Props) {
     fertContinuous, setFertContinuous,
     releaseType, setReleaseType,
     releaseDays, setReleaseDays,
-    inletConc, setInletConc, concUnit, setConcUnit, molarMass, setMolarMass, laminaMm,
+    inletConc, setInletConc, concUnit, setConcUnit, molarMass, setMolarMass,
   } = props;
-  const activeSym = rows.find((r) => r.active && !r.custom)?.symbol || rows.find((r) => r.active)?.symbol || "K";
-  const molarAuto: Record<string, number> = { N: 14.007, K: 39.0983, P: 30.973761, S: 32.065, Ca: 40.078, Mg: 24.305 };
-  const molarNum = parseFloat(String(molarMass).replace(",", ".")) || molarAuto[activeSym] || 0;
-  const concNum = parseFloat(String(inletConc).replace(",", "."));
-  const laminaNum = parseFloat(String(laminaMm).replace(",", "."));
-  const mgL = Number.isFinite(concNum) ? (concUnit === "mmol_l" ? concNum * molarNum : concNum) : NaN;
-  const mmolL = Number.isFinite(mgL) && molarNum > 0 ? mgL / molarNum : NaN;
-  const kgHa = Number.isFinite(mgL) && Number.isFinite(laminaNum) ? mgL * laminaNum * 0.01 : NaN;
+  const customActive = rows.some((r) => r.custom && r.active);
 
   const catalog = FERTILIZERS.commercial;
   const [fertKey, setFertKey] = useState("polialita");
@@ -269,27 +261,6 @@ export default function StepNutrients(props: Props) {
 
       {!waterOnly && (
         <>
-          <div className="form-row" style={{ marginTop: 16 }}>
-            <Field label="Concentração na água de entrada" helpKey="inlet_conc">
-              <input value={inletConc} onChange={(e) => setInletConc(e.target.value)} inputMode="decimal" placeholder="vazio = dose ÷ lâmina" />
-            </Field>
-            <Field label="Unidade" helpKey="inlet_conc">
-              <select value={concUnit} onChange={(e) => setConcUnit(e.target.value)}>
-                <option value="mg_l">mg/L (ppm)</option>
-                <option value="mmol_l">mmol/L</option>
-              </select>
-            </Field>
-            <Field label="Massa molar [g/mol]" helpKey="inlet_conc">
-              <input value={molarMass} onChange={(e) => setMolarMass(e.target.value)} inputMode="decimal" placeholder={String(molarAuto[activeSym] ?? "")} />
-            </Field>
-          </div>
-          <p className="hint-text">
-            {Number.isFinite(mgL) && molarNum > 0
-              ? `${mgL.toFixed(4)} mg/L ÷ ${molarNum} g/mol = ${mmolL.toFixed(4)} mmol/L = ${(mmolL / 1000).toExponential(4)} mmol/cm³. `
-              : `mmol/L = (mg/L) / M. K = 39,0983 g/mol; N = 14,007. `}
-            {Number.isFinite(kgHa) ? `kg/ha = mg/L × ${laminaNum} mm × 0,01 = ${kgHa.toFixed(4)}.` : "kg/ha = mg/L × lâmina (mm) × 0,01."}
-            {" "}R = 1 + ρ Kd / θ.
-          </p>
           <div className="section-header-row">
             <button type="button" className="btn-modal-open" onClick={() => { setFertMsg(""); setFertError(""); setFertOpen(true); }}>
               <span className="cube-icon"><CubeIcon /></span>
@@ -302,14 +273,10 @@ export default function StepNutrients(props: Props) {
             <span className="col-nutr">Nutriente</span>
             <div className="col-dose"><span className="header-title">Dose elementar <HelpIcon helpKey="dose_tab" /></span><span className="header-unit">[kg/ha]</span></div>
             <div className="col-kd"><span className="header-title">Kd - Adsorção <HelpIcon helpKey="kd_tab" /></span><span className="header-unit">[cm³/g]</span></div>
-            <div className="col-disp"><span className="header-title">Disp. (λ) <HelpIcon helpKey="disp_tab" /></span><span className="header-unit">[cm]</span></div>
             <div className="col-res"><span className="header-title">Teor Residual <HelpIcon helpKey="res_tab" /></span><span className="header-unit">[mg/dm³]</span></div>
           </div>
           <div className="estimate-note">
-            <b>Como estes valores são estimados:</b> o <b>Kd</b> vem de tabelas de literatura
-            para a textura do solo escolhido (Embrapa, van Raij, Sparks, SSSA); o <b>λ</b> usa o
-            padrão <b>0,1 × profundidade do domínio</b>, regra prática da comunidade HYDRUS-1D.
-            Para valores calibrados — ex.: ajuste por STANMOD/CXTFIT — digite diretamente na célula.
+            O <b>Kd</b> vem da literatura para a textura do solo. Para um valor calibrado, digite na célula.
           </div>
 
           <div style={{ marginTop: 10 }}>
@@ -359,9 +326,6 @@ export default function StepNutrients(props: Props) {
                     <div className={`nutrient-col-kd${active ? "" : " input-disabled-dim"}`} data-label="Kd [cm³/g]" title={badge}>
                       <input value={r.kd} disabled={!active} onChange={(e) => setRow(i, { kd: e.target.value, kdEdited: true })} inputMode="decimal" aria-label="Kd - Adsorção [cm³/g]" />
                     </div>
-                    <div className={`nutrient-col-disp${active ? "" : " input-disabled-dim"}`} data-label="Disp. λ [cm]">
-                      <input value={r.disp} disabled={!active} onChange={(e) => setRow(i, { disp: e.target.value })} inputMode="decimal" aria-label="Dispersividade λ [cm]" />
-                    </div>
                     <div className={`nutrient-col-res${active ? "" : " input-disabled-dim"}`} data-label="Residual [mg/dm³]">
                       <input value={r.res} disabled={!active} onChange={(e) => setRow(i, { res: e.target.value })} inputMode="decimal" aria-label="Teor residual [mg/dm³]" />
                     </div>
@@ -377,6 +341,37 @@ export default function StepNutrients(props: Props) {
           <div style={{ marginTop: 8 }}>
             <button type="button" className="btn-add-solute" onClick={addRow}>+ Adicionar outro soluto</button>
           </div>
+
+          <details className="advanced-block">
+            <summary>Avançado</summary>
+            <p className="hint-text">Dispersividade λ: padrão 0,1 × profundidade do perfil.</p>
+            {rows.some((r) => r.active) && (
+              <div className="form-row">
+                {rows.map((r, i) => r.active ? (
+                  <Field key={i} label={`Dispersividade λ — ${r.custom ? (r.name.trim() || "outro soluto") : r.symbol} [cm]`} helpKey="disp_tab">
+                    <input value={r.disp} onChange={(e) => setRow(i, { disp: e.target.value })} inputMode="decimal" aria-label={`Dispersividade λ ${r.symbol || r.name}`} />
+                  </Field>
+                ) : null)}
+              </div>
+            )}
+            <div className="form-row">
+              <Field label="Concentração na água de entrada (substitui a dose)" helpKey="inlet_conc">
+                <input value={inletConc} onChange={(e) => setInletConc(e.target.value)} inputMode="decimal" placeholder="vazio = usar a dose" />
+              </Field>
+              <Field label="Unidade" helpKey="inlet_conc">
+                <select value={concUnit} onChange={(e) => setConcUnit(e.target.value)}>
+                  <option value="mg_l">mg/L (ppm)</option>
+                  <option value="mmol_l">mmol/L</option>
+                </select>
+              </Field>
+              {concUnit === "mmol_l" && customActive && (
+                <Field label="Massa molar do outro soluto [g/mol]" helpKey="molar_mass">
+                  <input value={molarMass} onChange={(e) => setMolarMass(e.target.value)} inputMode="decimal" placeholder="ex.: 79,9" />
+                </Field>
+              )}
+            </div>
+            <p className="ext-warn">Preencher a concentração substitui a dose do fertilizante para todos os nutrientes.</p>
+          </details>
 
           <div className="step-section-title"><span className="help-section-title">Liberação do fertilizante <HelpIcon helpKey="release_type" /></span></div>
           <div className="seg-grid" role="radiogroup" aria-label="Liberação do fertilizante" style={{ marginTop: 10 }}>

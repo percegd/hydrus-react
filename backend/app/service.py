@@ -43,6 +43,7 @@ _MOLAR_G_MOL = {
     "Ca": 40.078,
     "Mg": 24.305,
 }
+_MOLAR_BY_UPPER = {k.upper(): float(v) for k, v in _MOLAR_G_MOL.items()}
 _DAY_PER_UNIT = {"days": 1.0, "hours": 1.0 / 24.0, "minutes": 1.0 / 1440.0}
 _PER_DAY = {"days": 1.0, "hours": 24.0, "minutes": 1440.0}
 
@@ -73,9 +74,14 @@ def _conc_unit_name(req: SimulateRequest) -> str:
 
 
 def _molar_of(symbol: str, explicit: float | None) -> float:
+    """Massa molar do nutriente. N, P, K, S, Ca e Mg usam a tabela; a massa
+    explícita vale só para outro soluto (não sobrescreve os conhecidos)."""
+    known = _MOLAR_BY_UPPER.get(str(symbol or "").strip().upper())
+    if known:
+        return known
     if explicit is not None and float(explicit) > 0:
         return float(explicit)
-    return float(_MOLAR_G_MOL.get(str(symbol or "").strip().upper(), 0.0) or 0.0)
+    return 0.0
 
 
 def _is_seasonal(req: SimulateRequest) -> bool:
@@ -1135,7 +1141,7 @@ def _run_core(req: SimulateRequest):
     results.conc_unit = _conc_unit
     _mshow = _molar_explicit
     if _mshow is None and req.solutes:
-        _mshow = _MOLAR_G_MOL.get(str(req.solutes[0].symbol or "").strip().upper())
+        _mshow = _MOLAR_BY_UPPER.get(str(req.solutes[0].symbol or "").strip().upper())
     results.conc_molar_mass = float(_mshow) if _mshow else None
     return results, soil, crop, root_depth, total_rain, total_days
 
@@ -2611,7 +2617,7 @@ def _seasonal_solute_report(req: SimulateRequest, results, soil, crop, root_dept
         _bot_kg_s = _kgf(_dd0, "leached_bottom_kg_ha", elemental_dose * _bot_s / 100.0)
         solutes_block_txt = (f"{ret_str}\n"
                              f"* **Abaixo da camada no perfil ({_root_seas:.0f}–{prof_depth:.0f} cm):** **{_below_s:.1f}%** ({max(0.0, _below_kg_s):.1f} kg/ha)\n"
-                             f"* **Atravessou o fundo ({prof_depth:.0f} cm):** **{_bot_s:.1f}%** ({_bot_kg_s:.1f} kg/ha)"
+                             f"* **Lixiviado ({prof_depth:.0f} cm):** **{_bot_s:.1f}%** ({_bot_kg_s:.1f} kg/ha)"
                              f"{_upt_line_s}{_cap_line_s}\n"
                              f"* **Profundidade do pico máximo:** **{_peak_txt}**")
 
