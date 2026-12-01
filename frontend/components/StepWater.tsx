@@ -11,10 +11,8 @@ import {
   MONTH_NAMES,
   dayOfYear,
   durationPhrase,
-  laminaLimitText,
   laminaWindowIssue,
   normalizeTimeUnit,
-  seriesLimitText,
   seriesPeriodSummary,
   seriesWindowIssue,
   splitDayOfYear,
@@ -132,7 +130,6 @@ function Field({ label, children, helpKey }: { label: string; children: React.Re
 
 function DatePoint({
   which,
-  helpKey,
   doy,
   year,
   showYear,
@@ -140,7 +137,6 @@ function DatePoint({
   onYear,
 }: {
   which: string;
-  helpKey: string;
   doy: string;
   year: string;
   showYear: boolean;
@@ -184,7 +180,6 @@ function DatePoint({
           ))}
         </select>
       )}
-      <HelpIcon helpKey={helpKey} />
     </div>
   );
 }
@@ -243,32 +238,38 @@ function SimulationPeriod({
     : "";
   return (
     <section className="sim-period" aria-label="Período da simulação">
-      <h3 className="sim-period-title">Período da simulação</h3>
+      <h3 className="sim-period-title">
+        Período da simulação
+        <HelpIcon helpKey="sim_period" />
+      </h3>
       {series ? (
         <>
           <div className="period-range">
-            <DatePoint
-              which="início"
-              helpKey="window_start"
-              doy={analysisStart}
-              year={startYear}
-              showYear={repeat}
-              onDoy={setAnalysisStart}
-              onYear={setStartYear}
-            />
-            <span className="period-sep">a</span>
-            <DatePoint
-              which="fim"
-              helpKey="window_end"
-              doy={analysisEnd}
-              year={endYear}
-              showYear={repeat}
-              onDoy={setAnalysisEnd}
-              onYear={setEndYear}
-            />
+            <div className="period-group">
+              <span className="period-label">Início</span>
+              <DatePoint
+                which="início"
+                doy={analysisStart}
+                year={startYear}
+                showYear={repeat}
+                onDoy={setAnalysisStart}
+                onYear={setStartYear}
+              />
+            </div>
+            <span className="period-sep" aria-hidden="true">→</span>
+            <div className="period-group">
+              <span className="period-label">Fim</span>
+              <DatePoint
+                which="fim"
+                doy={analysisEnd}
+                year={endYear}
+                showYear={repeat}
+                onDoy={setAnalysisEnd}
+                onYear={setEndYear}
+              />
+            </div>
           </div>
           {issue ? <p className="error-text">{issue}</p> : summary && <p className="sim-period-summary">{summary}</p>}
-          <p className="sim-period-limit">{seriesLimitText(repeat, seriesLength)}</p>
         </>
       ) : (
         <>
@@ -285,7 +286,6 @@ function SimulationPeriod({
             </Field>
           </div>
           {laminaIssue ? <p className="error-text">{laminaIssue}</p> : laminaSummary && <p className="sim-period-summary">{laminaSummary}</p>}
-          <p className="sim-period-limit">{laminaLimitText(unit)}</p>
         </>
       )}
     </section>

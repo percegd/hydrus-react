@@ -860,23 +860,28 @@ input[type="range"]::-moz-range-thumb {
 .ext-warn { color: #9a3412; font-size: 13px; margin: 8px 0; }
 .sim-period {
   margin: 14px 0 4px 0;
-  padding: 12px 14px 10px 14px;
-  background: #f0fdf4;
-  border: 1px solid #86efac;
+  padding: 12px 14px 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 14px;
 }
-.sim-period-title { margin: 0 0 8px 0; font-size: 15px; font-weight: 700; color: #065f46; }
+.sim-period-title {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 10px 0; font-size: 15px; font-weight: 700; color: var(--text);
+}
 .sim-period .form-row { margin-top: 0; }
-.period-range { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.period-range { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; }
+.period-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.period-label { font-size: 12px; font-weight: 600; color: var(--text-2); line-height: 1.2; }
 .period-point { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.period-of, .period-sep { color: #065f46; font-weight: 600; font-size: 14px; }
+.period-of { color: var(--text-3); font-size: 13px; font-weight: 500; }
+.period-sep { color: var(--text-3); font-size: 16px; font-weight: 500; padding-bottom: 10px; }
 .period-point select { width: auto; flex: 0 0 auto; }
-.period-point select.day { width: 72px; }
-.period-point select.month { width: 158px; }
-.period-point select.year { width: 96px; }
-.sim-period-summary { margin: 8px 0 0 0; font-size: 14.5px; font-weight: 700; color: #065f46; }
-.sim-period-limit { margin: 2px 0 0 0; font-size: 13px; color: var(--text-2); }
-.sim-period .error-text { margin: 8px 0 0 0; }
+.period-point select.day { width: 68px; }
+.period-point select.month { width: 152px; }
+.period-point select.year { width: 92px; }
+.sim-period-summary { margin: 10px 0 0 0; font-size: 14px; font-weight: 500; color: var(--text); }
+.sim-period .error-text { margin: 10px 0 0 0; }
 .advanced-block { margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 4px; }
 .advanced-block > summary { cursor: pointer; font-weight: 600; font-size: 14.5px; color: #334155; padding: 8px 0; }
 .advanced-block[open] > summary { margin-bottom: 8px; }
@@ -1104,6 +1109,11 @@ input[type="range"]::-moz-range-thumb {
   html, body { overflow-x: hidden; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body::before { width: 100vw; }
   .hydrus-container { padding: 10px 10px calc(160px + env(safe-area-inset-bottom, 0px)) 10px; }
+  .period-range { flex-direction: column; align-items: stretch; gap: 10px; }
+  .period-sep { padding-bottom: 0; }
+  .period-point select.day { width: 64px; }
+  .period-point select.month { width: 132px; }
+  .period-point select.year { width: 84px; }
 
   /* Cabeçalho */
   .app-header { padding: 10px 14px; gap: 12px; border-radius: 12px; }

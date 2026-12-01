@@ -228,17 +228,11 @@ export const FIELD_HELP: Record<string, HelpText> = {
     what: "Dias em que os gráficos fotografam o perfil. Não entra no cálculo do balanço.",
     simulation: "Acompanha o período escolhido. Edite só para marcar outros dias.",
   },
-  "window_start": {
-    title: "Início do período",
-    unit: "[dia e mês]",
-    what: "Primeiro dia do trecho da série que será simulado.",
-    simulation: "Recorta chuva e ET0 a partir daqui; dias de leitura e aplicação fora da janela são barrados.",
-  },
-  "window_end": {
-    title: "Fim do período",
-    unit: "[dia e mês]",
-    what: "Último dia do trecho simulado.",
-    simulation: "Fecha a janela; permite simular só uma semana (rápido) em vez do ano inteiro.",
+  "sim_period": {
+    title: "Período da simulação",
+    unit: "",
+    what: "Do primeiro ao último dia que entra no cálculo.",
+    simulation: "No polo, ano 2 repete o mesmo clima e deixa o fim cair no ano seguinte. O limite é 2 anos. Na planilha, o período não passa dos dias carregados.",
   },
   "water_source": {
     title: "Fonte de água",
