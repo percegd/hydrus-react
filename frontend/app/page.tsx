@@ -188,18 +188,8 @@ export default function Home() {
   const [cropH2, setCropH2] = useState(DEFAULTS.cropH2);
   const [cropH3, setCropH3] = useState(DEFAULTS.cropH3);
   const [cropH4, setCropH4] = useState(DEFAULTS.cropH4);
-  const [cropStartMode, setCropStartMode] = useState("planting");
-  const [, setCropStartTouched] = useState(false);
-  const [cropAgeDap, setCropAgeDap] = useState("");
-  const [plantingDay, setPlantingDay] = useState("");
-  const [afterHarvest, setAfterHarvest] = useState("bare");
-  const [uptakeCap, setUptakeCap] = useState(false);
-  const [useDualKc, setUseDualKc] = useState(false);
-  const [growingRoot, setGrowingRoot] = useState(false);
-  const [bareAfterHarvest, setBareAfterHarvest] = useState(false);
   const [obsDepths, setObsDepths] = useState("10, 20, 30, 50");
   const [printDaysLamina, setPrintDaysLamina] = useState(() => autoLaminaPrintDays(7));
-  const [cropPreview, setCropPreview] = useState<{ active_day1?: boolean; kcb_day1?: number | null; ke_day1?: number | null; et_varies?: boolean } | null>(null);
   const [depthCm, setDepthCm] = useState(DEFAULTS.depthCm);
   const [rootDepthCm, setRootDepthCm] = useState(DEFAULTS.rootDepthCm);
   const [days, setDays] = useState(DEFAULTS.days);
@@ -317,15 +307,6 @@ export default function Home() {
     setCropH4(String(c.h4));
   }
 
-  const DAP_DEFAULTS: Record<string, string> = { milho: "50", soja: "60", hortalicas: "60", cana_de_acucar: "150", milho_inicial: "12", milho_desenvolvimento: "50", soja_inicial: "15", soja_desenvolvimento: "70" };
-  function allowsAdultPerennial(key: string) {
-    return crops.some((c) => c.key === key && c.adult_perennial === true);
-  }
-  function defaultStartMode(key: string, series: boolean) {
-    if (key === "cafe") return "perennial";
-    return series ? "planting" : "established";
-  }
-
   function setCropMode(mode: string) {
     setCropModeState(mode);
     if (mode === "com") {
@@ -333,34 +314,6 @@ export default function Home() {
       if (found) fillCropParams(found);
     }
   }
-
-  function handleCropStartModeSelect(mode: string) {
-    setCropStartTouched(true);
-    if (mode === "perennial" && !allowsAdultPerennial(crop)) {
-      const series = rainMode === "hub" || rainMode === "upload";
-      setCropStartMode(series ? "planting" : "established");
-      return;
-    }
-    setCropStartMode(mode);
-  }
-
-  function handleCropAgeDapChange(v: string) {
-    setCropStartTouched(true);
-    setCropAgeDap(v);
-  }
-
-  function handlePlantingDayChange(v: string) {
-    setCropStartTouched(true);
-    setPlantingDay(v);
-  }
-
-  useEffect(() => {
-    if (!crops.length) return;
-    if (cropStartMode === "perennial" && !allowsAdultPerennial(crop)) {
-      const series = rainMode === "hub" || rainMode === "upload";
-      setCropStartMode(series ? "planting" : "established");
-    }
-  }, [rainMode, crop, cropStartMode, crops]);
 
   function fillHydraulics(found: Soil) {
     setThetaR(formatCatalog(found.theta_r, 4));
@@ -428,12 +381,6 @@ export default function Home() {
     setCrop(key);
     const found = crops.find((c) => c.key === key);
     if (found) fillCropParams(found);
-    const series = rainMode === "hub" || rainMode === "upload";
-    setCropStartMode(defaultStartMode(key, series));
-    setCropStartTouched(false);
-    setCropAgeDap(DAP_DEFAULTS[key] || "");
-    setPlantingDay("");
-    setAfterHarvest(key === "cana_de_acucar" ? "repeat" : "bare");
   }
 
   function openValidation(issues: string[]) {
@@ -625,12 +572,6 @@ export default function Home() {
       z_bottom = 0;
     }
     const isCom = cropMode === "com";
-    let plantForRequest: number | null = isCom && plantingDay.trim() !== "" ? Math.round(num(plantingDay, 0)) : null;
-    if (plantForRequest != null && periodPointStart && periodPointEnd) {
-      const off = offsetInPeriod(plantForRequest, periodPointStart, periodPointEnd, seriesRepeat, fullSeriesLen);
-      if (off == null || off < 1) { openValidation(["Dia do plantio: não cai dentro do período."]); return; }
-      plantForRequest = off;
-    }
     const cropEntry = crops.find((c) => c.key === crop);
     const rootFallback = cropEntry ? cropEntry.root_depth_cm : 35;
     // D) só envia a origem comercial se a tabela fixa não foi editada depois
@@ -681,21 +622,10 @@ export default function Home() {
         h2: isCom ? numOrNull(cropH2) : null,
         h3: isCom ? numOrNull(cropH3) : null,
         h4: isCom ? numOrNull(cropH4) : null,
-        ...(isCom ? {
-          crop_start_mode: cropStartMode || null,
-          crop_age_dap: cropAgeDap.trim() === "" ? null : num(cropAgeDap, 0),
-          planting_day: plantForRequest,
-          after_harvest: afterHarvest || null,
-          uptake_cap: uptakeCap,
-          use_dual_kc: useDualKc,
-          growing_root: growingRoot,
-          bare_after_harvest: bareAfterHarvest,
-        } : {
-          uptake_cap: false,
-          use_dual_kc: false,
-          growing_root: false,
-          bare_after_harvest: false,
-        }),
+        uptake_cap: false,
+        use_dual_kc: false,
+        growing_root: false,
+        bare_after_harvest: false,
         depth_cm: depthVal,
         root_depth_cm: isCom ? num(rootDepthCm, rootFallback) : null,
         total_days,
@@ -924,26 +854,6 @@ export default function Home() {
     const sym = r.custom ? String(r.name).trim() : r.symbol;
     return [sym, { kd: r.kd, residual: r.res }];
   }));
-  const previewTotalDays = (rainMode === "hub" || rainMode === "upload")
-    ? Math.max(1, periodDuration(
-      { year: Math.round(num(periodStartYear, 1)), doy: Math.round(num(analysisStart, 1)) },
-      { year: Math.round(num(periodEndYear, 1)), doy: Math.round(num(analysisEnd, 365)) },
-    ))
-    : num(days, 7);
-  const previewBody: Record<string, unknown> = {
-    soil_key: soil, crop_key: isCom ? crop : null, crop_name: isCom ? (cropName.trim() || null) : null,
-    kc: isCom ? numOrNull(cropKc) : null, root_depth_cm: isCom ? num(rootDepthCm, cropEntry?.root_depth_cm ?? 35) : null,
-    depth_cm: num(depthCm, 200), total_days: previewTotalDays,
-    crop_start_mode: isCom ? cropStartMode || null : null,
-    crop_age_dap: isCom && cropAgeDap.trim() !== "" ? num(cropAgeDap, 0) : null,
-    planting_day: isCom && plantingDay.trim() !== "" ? Math.round(num(plantingDay, 0)) : null,
-    after_harvest: isCom ? afterHarvest || null : null,
-    uptake_cap: uptakeCap,
-    use_dual_kc: useDualKc,
-    growing_root: growingRoot,
-    bare_after_harvest: bareAfterHarvest,
-    et0_mm_day: num(et0, 4),
-  };
 
   return (
     <div className="hydrus-container">
@@ -1012,23 +922,6 @@ export default function Home() {
                   if (found) fillHydraulics(found);
                 }}
                 soilIssues={soilIssues}
-                cropStartMode={cropStartMode}
-                setCropStartMode={handleCropStartModeSelect}
-                cropAgeDap={cropAgeDap}
-                setCropAgeDap={handleCropAgeDapChange}
-                plantingDay={plantingDay}
-                setPlantingDay={handlePlantingDayChange}
-                uptakeCap={uptakeCap}
-                setUptakeCap={setUptakeCap}
-                useDualKc={useDualKc}
-                setUseDualKc={setUseDualKc}
-                growingRoot={growingRoot}
-                setGrowingRoot={setGrowingRoot}
-                bareAfterHarvest={bareAfterHarvest}
-                setBareAfterHarvest={setBareAfterHarvest}
-                rainIsSeries={rainMode === "hub" || rainMode === "upload"}
-                previewBody={previewBody}
-                onPreview={setCropPreview}
               />
             )}
 
@@ -1112,11 +1005,11 @@ export default function Home() {
                 restorePrintDaysLamina={restoreLaminaPrintDays}
                 obsDepths={obsDepths}
                 setObsDepths={setObsDepths}
-                useDualKc={useDualKc}
-                activeDay1={cropPreview?.active_day1 !== false}
-                kcbDay1={cropPreview?.kcb_day1 ?? null}
-                keDay1={cropPreview?.ke_day1 ?? null}
-                etVaries={Boolean(cropPreview?.et_varies)}
+                useDualKc={false}
+                activeDay1={true}
+                kcbDay1={null}
+                keDay1={null}
+                etVaries={false}
               />
             )}
 
@@ -1132,7 +1025,7 @@ export default function Home() {
                 rootDepth={rootDepth}
                 appliedMm={appliedMm}
                 hasCrop={isCom}
-                useDualKc={useDualKc}
+                useDualKc={false}
                 period={resultPeriod}
                 soluteMeta={soluteMeta}
                 onDownloadExcel={downloadExcel}

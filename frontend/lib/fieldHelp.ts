@@ -228,22 +228,4 @@ export const FIELD_HELP: Record<string, HelpText> = {
     what: "Planilha própria (.xlsx, .xls ou .csv) com coluna de chuva diária (mm) e ET0 opcional (mm/dia).",
     simulation: "Usa os dados da sua área ou estação meteorológica no lugar da série do polo.",
   },
-  "crop_start_mode": {
-    title: "Situação da cultura no início",
-    unit: "",
-    what: "Indica se o plantio acontece durante a simulação, se a cultura já está instalada ou se é perene adulta.",
-    simulation: "Define o estádio inicial da cultura (demanda hídrica e profundidade de raiz) no primeiro dia simulado.",
-  },
-  "crop_age_dap": {
-    title: "Idade no início",
-    unit: "[dias após plantio]",
-    what: "Há quantos dias a cultura foi plantada ou brotou quando a simulação começa.",
-    simulation: "Ajusta o ponto de partida do ciclo da cultura no primeiro dia da simulação.",
-  },
-  "after_harvest": {
-    title: "Solo nu após a colheita",
-    unit: "",
-    what: "Após o fim do ciclo da cultura, a superfície volta a se comportar como solo nu (transpiração zero e evaporação direta).",
-    simulation: "Vale quando o Kc dual está ativado; desligado, a transpiração continua durante todo o período.",
-  },
 };

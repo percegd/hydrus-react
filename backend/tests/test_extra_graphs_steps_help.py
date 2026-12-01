@@ -202,9 +202,8 @@ def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
     results = (_ROOT / "frontend/components/Results.tsx").read_text(encoding="utf-8")
     page = (_ROOT / "frontend/app/page.tsx").read_text(encoding="utf-8")
     assert 'label="Após a colheita"' not in soil
-    assert "Solo nu antes do plantio." in soil
-    assert "useDualKc && <p className=\"field-hint\">Solo nu antes do plantio.</p>" in soil
-    assert "calendarOn" in soil
+    assert "calendarOn" not in soil
+    assert "dia da série" not in soil
     assert "<summary>Avançado</summary>" in soil
     assert 'helpKey="fed_h1"' in soil
     assert 'helpKey="dz_cm"' not in soil
@@ -260,7 +259,6 @@ def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
     assert "Evapotranspiração da cultura" in results
     assert "Erro de balanço de" in results
     assert "runoff_mm > 0.05" in results
-    assert "after_harvest: afterHarvest" in page
     assert "dz_cm:" not in page
     assert "inlet_conc:" not in page
     assert "molar_mass_g_mol:" not in page
