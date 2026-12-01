@@ -59,6 +59,60 @@ def test_execute_job_multi_solute_30_days(tmp_path) -> None:
     assert (tmp_path / "laudo.md").is_file()
 
 
+def test_seasonal_two_solutes_says_lixiviado() -> None:
+    """Laudo sazonal compacto (2+ solutos) usa Lixiviado, não 'fundo 23,1%'."""
+    from types import SimpleNamespace
+
+    from app.schemas import SimulateRequest, SoluteInput
+    from app.service import _seasonal_solute_report
+
+    req = SimulateRequest(
+        crop_key=None,
+        rain_series=[0.0, 5.0],
+        solutes=[
+            SoluteInput(symbol="N", name="Nitrogênio", dose_kg_ha=40.0, kd=0.1),
+            SoluteInput(symbol="K", name="Potássio", dose_kg_ha=30.0, kd=0.45),
+        ],
+    )
+    z = [0.0, 100.0, 200.0]
+    th = [0.3, 0.3, 0.3]
+    results = SimpleNamespace(
+        z=z,
+        q_bottom_cum_cm=1.0,
+        theta_profiles=[th, th],
+        evap_cum_cm=0.1,
+        transp_cum_cm=0.0,
+        runoff_cum_cm=0.0,
+        nutrient_results={
+            "N": {
+                "retained_root_pct": 70.0,
+                "leaching_ratio_pct": 30.0,
+                "leached_bottom_pct": 23.1,
+                "uptaken_pct": 0.0,
+                "capsule_pct": 0.0,
+                "input_kg_ha": 40.0,
+                "residual_kg_ha": 0.0,
+                "retained_kg_ha": 28.0,
+            },
+            "K": {
+                "retained_root_pct": 99.3,
+                "leaching_ratio_pct": 0.7,
+                "leached_bottom_pct": 0.7,
+                "uptaken_pct": 0.0,
+                "capsule_pct": 0.0,
+                "input_kg_ha": 30.0,
+                "residual_kg_ha": 0.0,
+                "retained_kg_ha": 29.8,
+            },
+        },
+    )
+    soil = SimpleNamespace(name="Latossolo")
+    report = _seasonal_solute_report(req, results, soil, None, 200.0, 5.0, 2.0)
+    assert "Lixiviado 23.1%" in report
+    assert "fundo 23.1%" not in report
+    assert " | fundo " not in report
+
+
 def test_execute_job_multi_solute_365_days_rain_series(tmp_path) -> None:
     rain_series = [5.0 if day % 3 == 0 else 0.0 for day in range(365)]
     response, _excel_path, report = execute_job(

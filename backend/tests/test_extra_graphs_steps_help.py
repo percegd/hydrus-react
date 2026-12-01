@@ -220,8 +220,17 @@ def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
     assert "kg/ha = mg/L" not in nutrients
     assert 'helpKey="disp_tab"' in nutrients
     assert "col-disp" not in nutrients
-    assert "Ainda no solo ao final" in results
-    assert "Lixiviado" in results
+    assert "Aplicado/entrou" in results
+    assert "Ficou no solo" in results
+    assert "Lixiviado (abaixo de" in results
+    assert "Absorvido pela planta" in results
+    assert "Profundidade de maior concentração ao final" in results
+    assert "Ainda no solo ao final" not in results
+    assert "Erro de massa" not in results
+    assert "Pico no perfil" not in results
+    assert "Balanço de massa: diferença de" in results
+    assert "massGap > 1" in results
+    assert results.count("<summary>Detalhes técnicos</summary>") == 1
     assert "ConcVol" not in results
     assert "Atravessou o fundo" not in results
     assert "Precisão do cálculo" in results
