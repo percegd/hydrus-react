@@ -6,9 +6,10 @@ import Results from "../components/Results";
 import StepIntro from "../components/StepIntro";
 import StepNutrients, { DEFAULT_ROWS, NUTRIENT_SYMBOLS, blankCustomRow, defaultDispForDepth, type NutrientRow } from "../components/StepNutrients";
 import StepSoil from "../components/StepSoil";
-import StepWater, { emptyRows, type RainMode } from "../components/StepWater";
+import StepWater, { type RainMode } from "../components/StepWater";
 import WizardProgress from "../components/WizardProgress";
-import { ApiError, getCrops, getExcelBlob, getGraphsBlob, getHydrusBlob, getJob, getKd, getReport, getSoils, getSteps, postJob, type ClimateRow, type Crop, type SimulateResponse, type Soil } from "../lib/api";
+import { ApiError, getExcelBlob, getGraphsBlob, getHydrusBlob, getJob, getReport, getSteps, postJob, type ClimateRow, type Crop, type SimulateResponse, type Soil } from "../lib/api";
+import { CROPS, DEFAULT_HUB_KEY, DEFAULT_SCENARIO, DEFAULT_SOIL_KEY, HUBS, SOILS, climateSeries, kdInfoFor } from "../lib/catalogs";
 import { formatCatalog, soilHydraulicIssues, valueDiffers } from "../lib/soilForm";
 
 const STEP_TITLES = [
@@ -19,26 +20,41 @@ const STEP_TITLES = [
   { title: "Resultados da Modelagem Física 1D", sub: "Balanço de água e nutrientes consolidado com base na Equação de Richards e Advecção-Dispersão." },
 ];
 
+const defaultSoil = SOILS.find((s) => s.key === DEFAULT_SOIL_KEY) ?? SOILS[0];
+const defaultCrop = CROPS.find((c) => c.key === "soja") ?? CROPS[0];
+const defaultHub = HUBS.find((h) => h.key === DEFAULT_HUB_KEY) ?? HUBS[0];
+const defaultSeries = climateSeries(defaultHub.key, DEFAULT_SCENARIO);
+
+function withLiteratureKd(rows: NutrientRow[], soilKey: string): NutrientRow[] {
+  const info = kdInfoFor(soilKey);
+  return rows.map((row) => {
+    if (row.custom) return row;
+    const lit = info[row.symbol];
+    if (!lit) return row;
+    return { ...row, kd: lit.kd, kdSource: lit.citation, kdEdited: false };
+  });
+}
+
 const DEFAULTS = {
-  soil: "latossolo_medio",
-  thetaR: "0.1",
-  thetaS: "0.43",
-  vgAlpha: "0.03",
-  vgN: "1.65",
-  ks: "80",
-  bulk: "1.3",
-  vgL: "0.5",
+  soil: defaultSoil.key,
+  thetaR: formatCatalog(defaultSoil.theta_r, 4),
+  thetaS: formatCatalog(defaultSoil.theta_s, 4),
+  vgAlpha: formatCatalog(defaultSoil.alpha, 4),
+  vgN: formatCatalog(defaultSoil.n, 3),
+  ks: formatCatalog(defaultSoil.ks, 2),
+  bulk: formatCatalog(defaultSoil.bulk_density, 2),
+  vgL: formatCatalog(defaultSoil.l ?? 0.5, 2),
   cropMode: "sem",
-  crop: "soja",
-  cropName: "Soja",
-  cropKc: "1",
-  cropHeight: "1",
-  cropH1: "-15",
-  cropH2: "-30",
-  cropH3: "-450",
-  cropH4: "-12000",
+  crop: defaultCrop.key,
+  cropName: defaultCrop.name,
+  cropKc: String(defaultCrop.kc),
+  cropHeight: defaultCrop.height_m != null ? String(defaultCrop.height_m) : "1",
+  cropH1: String(defaultCrop.h1),
+  cropH2: String(defaultCrop.h2),
+  cropH3: String(defaultCrop.h3),
+  cropH4: String(defaultCrop.h4),
   depthCm: "200",
-  rootDepthCm: "35",
+  rootDepthCm: String(defaultCrop.root_depth_cm),
   days: "7",
   rainMode: "hub" as RainMode,
   rainMm: "60",
@@ -48,8 +64,8 @@ const DEFAULTS = {
   advEt: false,
   evap: "0",
   transp: "0",
-  hubKey: "piracicaba_sp",
-  hubScenario: "medio",
+  hubKey: defaultHub.key,
+  hubScenario: DEFAULT_SCENARIO,
   hubAppDay: "30",
   uploadAppDay: "30",
   waterOnly: false,
@@ -142,8 +158,8 @@ function RestartModal({ onCancel, onConfirm }: { onCancel: () => void; onConfirm
 
 export default function Home() {
   const [step, setStep] = useState(0);
-  const [soils, setSoils] = useState<Soil[]>([]);
-  const [crops, setCrops] = useState<Crop[]>([]);
+  const soils = SOILS;
+  const crops = CROPS;
   const [soil, setSoil] = useState(DEFAULTS.soil);
   const [thetaR, setThetaR] = useState(DEFAULTS.thetaR);
   const [thetaS, setThetaS] = useState(DEFAULTS.thetaS);
@@ -152,7 +168,7 @@ export default function Home() {
   const [ks, setKs] = useState(DEFAULTS.ks);
   const [bulk, setBulk] = useState(DEFAULTS.bulk);
   const [vgL, setVgL] = useState(DEFAULTS.vgL);
-  const [kdInfo, setKdInfo] = useState<Record<string, { kd: string; citation: string }>>({});
+  const [kdInfo, setKdInfo] = useState(() => kdInfoFor(DEFAULTS.soil));
   const [cropMode, setCropModeState] = useState(DEFAULTS.cropMode);
   const [crop, setCrop] = useState(DEFAULTS.crop);
   const [cropName, setCropName] = useState(DEFAULTS.cropName);
@@ -203,15 +219,15 @@ export default function Home() {
   const [advEt, setAdvEt] = useState(DEFAULTS.advEt);
   const [evap, setEvap] = useState(DEFAULTS.evap);
   const [transp, setTransp] = useState(DEFAULTS.transp);
-  const [climateRows, setClimateRows] = useState<ClimateRow[]>(() => emptyRows(365));
+  const [climateRows, setClimateRows] = useState<ClimateRow[]>(() => (defaultSeries ? defaultSeries.rows.map((r) => ({ ...r })) : []));
   const [hubKey, setHubKey] = useState(DEFAULTS.hubKey);
-  const [hubLabel, setHubLabel] = useState("");
+  const [hubLabel, setHubLabel] = useState(defaultHub.label);
   const [hubScenario, setHubScenario] = useState(DEFAULTS.hubScenario);
   const [waterOnly, setWaterOnly] = useState(DEFAULTS.waterOnly);
   const [analysisStart, setAnalysisStart] = useState(DEFAULTS.analysisStart);
   const [analysisEnd, setAnalysisEnd] = useState(DEFAULTS.analysisEnd);
   const [printDays, setPrintDays] = useState(DEFAULTS.printDays);
-  const [rows, setRows] = useState<NutrientRow[]>(DEFAULTS.rows.map((r) => ({ ...r })));
+  const [rows, setRows] = useState<NutrientRow[]>(() => withLiteratureKd(DEFAULTS.rows.map((r) => ({ ...r })), DEFAULTS.soil));
   const [releaseType, setReleaseType] = useState(DEFAULTS.releaseType);
   const [releaseDays, setReleaseDays] = useState(DEFAULTS.releaseDays);
   const [placement, setPlacement] = useState(DEFAULTS.placement);
@@ -258,17 +274,7 @@ export default function Home() {
   }, [step]);
 
   useEffect(() => {
-    getSoils().then(setSoils).catch(() => setValidationIssues(["API fora do ar (backend :8001)."]));
-    getCrops().then((cs) => {
-      setCrops(cs);
-      // Prefill cultura selecionada (Gradio: nome + raiz + Kc + Feddes da cultura).
-      const found = cs.find((c) => c.key === crop);
-      if (found) {
-        fillCropParams(found);
-      }
-    }).catch(() => {});
     return () => { stopPolling(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function fillCropParams(c: Crop) {
@@ -341,32 +347,10 @@ export default function Home() {
     setSoil(key);
     const found = soils.find((s) => s.key === key);
     if (found) fillHydraulics(found);
+    // Ao trocar o solo, o Kd volta ao valor de literatura. Linhas "Outro soluto" ficam.
+    setKdInfo(kdInfoFor(key));
+    setRows((rs) => withLiteratureKd(rs, key));
   }
-
-  useEffect(() => {
-    const found = soils.find((s) => s.key === soil);
-    if (found) fillHydraulics(found);
-    // Só na carga do catálogo: trocar o solo passa por pickSoil.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [soils]);
-
-  // Kd de literatura por textura: preenche as linhas ao trocar o solo (Gradio).
-  useEffect(() => {
-    getKd({ soil_key: soil }).then((r) => {
-      const info: Record<string, { kd: string; citation: string }> = {};
-      for (const e of r.entries) info[e.symbol] = { kd: String(e.kd), citation: e.citation };
-      setKdInfo(info);
-      setRows((rs) => rs.map((row) => {
-        // Igual ao Gradio: ao trocar o solo, o Kd sempre volta ao valor de literatura.
-        // Linhas "Outro soluto" não têm literatura (Kd 0.20 de traçador) — preservadas.
-        if (row.custom) return row;
-        const lit = info[row.symbol];
-        if (!lit) return row;
-        return { ...row, kd: lit.kd, kdSource: lit.citation, kdEdited: false };
-      }));
-    }).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [soil]);
 
   function applyFertilizer(doses: Record<string, number>, fertKey?: string, grossDose?: number) {
     // Paridade Gradio (apply_commercial_fertilizer): 6 linhas fixas recebem

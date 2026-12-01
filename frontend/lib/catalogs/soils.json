@@ -1,0 +1,137 @@
+[
+  {
+    "key": "latossolo_argiloso",
+    "name": "Latossolo Vermelho Argiloso",
+    "texture": {
+      "sand_pct": 25.0,
+      "clay_pct": 60.0
+    },
+    "theta_r": 0.18,
+    "theta_s": 0.52,
+    "alpha": 0.035,
+    "n": 1.55,
+    "ks": 65.0,
+    "bulk_density": 1.15,
+    "l": 0.5
+  },
+  {
+    "key": "latossolo_medio",
+    "name": "Latossolo Vermelho Textura Média",
+    "texture": {
+      "sand_pct": 45.0,
+      "clay_pct": 25.0
+    },
+    "theta_r": 0.1,
+    "theta_s": 0.43,
+    "alpha": 0.03,
+    "n": 1.65,
+    "ks": 80.0,
+    "bulk_density": 1.3,
+    "l": 0.5
+  },
+  {
+    "key": "neossolo_arenoso",
+    "name": "Neossolo Quartzarênico (Solo Arenoso)",
+    "texture": {
+      "sand_pct": 90.0,
+      "clay_pct": 5.0
+    },
+    "theta_r": 0.045,
+    "theta_s": 0.38,
+    "alpha": 0.065,
+    "n": 2.2,
+    "ks": 250.0,
+    "bulk_density": 1.55,
+    "l": 0.5
+  },
+  {
+    "key": "argissolo",
+    "name": "Argissolo Vermelho-Amarelo",
+    "texture": {
+      "sand_pct": 55.0,
+      "clay_pct": 30.0
+    },
+    "theta_r": 0.12,
+    "theta_s": 0.45,
+    "alpha": 0.025,
+    "n": 1.45,
+    "ks": 35.0,
+    "bulk_density": 1.4,
+    "l": 0.5
+  },
+  {
+    "key": "franco",
+    "name": "Solo Franco (Equilibrado / USDA Loam)",
+    "texture": {
+      "sand_pct": 42.0,
+      "clay_pct": 22.0
+    },
+    "theta_r": 0.078,
+    "theta_s": 0.43,
+    "alpha": 0.036,
+    "n": 1.56,
+    "ks": 25.0,
+    "bulk_density": 1.35,
+    "l": 0.5
+  },
+  {
+    "key": "areia_carsel",
+    "name": "Areia (Carsel & Parrish, 1988)",
+    "texture": {
+      "sand_pct": 92.0,
+      "clay_pct": 5.0
+    },
+    "theta_r": 0.045,
+    "theta_s": 0.43,
+    "alpha": 0.145,
+    "n": 2.68,
+    "ks": 712.8,
+    "bulk_density": 1.5,
+    "l": 0.5
+  },
+  {
+    "key": "argila_pesada",
+    "name": "Argila Pesada / Gleissolo",
+    "texture": {
+      "sand_pct": 15.0,
+      "clay_pct": 65.0
+    },
+    "theta_r": 0.15,
+    "theta_s": 0.5,
+    "alpha": 0.015,
+    "n": 1.25,
+    "ks": 8.0,
+    "bulk_density": 1.25,
+    "l": 0.5
+  },
+  {
+    "key": "pub_lva_arenoso",
+    "name": "Latossolo Vermelho-Amarelo (LVA Arenoso - Piracicaba)",
+    "texture": {
+      "sand_pct": 80.0,
+      "clay_pct": 15.0
+    },
+    "theta_r": 0.025,
+    "theta_s": 0.423,
+    "alpha": 0.0343,
+    "n": 1.4634,
+    "ks": 65.0,
+    "bulk_density": 1.3,
+    "l": 0.5
+  },
+  {
+    "key": "pub_nv_argiloso",
+    "name": "Nitossolo Vermelho (NV Argiloso - Piracicaba)",
+    "texture": {
+      "sand_pct": 20.0,
+      "clay_pct": 60.0
+    },
+    "theta_r": 0.068,
+    "theta_s": 0.505,
+    "alpha": 0.0301,
+    "n": 1.1763,
+    "ks": 40.0,
+    "bulk_density": 1.3,
+    "l": 0.5
+  }
+]

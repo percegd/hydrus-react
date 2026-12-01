@@ -1,0 +1,50 @@
+[
+  {
+    "key": "piracicaba_sp",
+    "label": "Ribeirão Preto / Piracicaba - SP (Cinturão Paulista - 1.295 mm)",
+    "name": "Ribeirão Preto / Piracicaba - SP (Cinturão Paulista)",
+    "lat": -22.725,
+    "lon": -47.649,
+    "mean_annual_mm": 1295.0
+  },
+  {
+    "key": "sorriso_mt",
+    "label": "Sorriso / Sinop - MT (Médio-Norte / Cerrado - 1.557 mm)",
+    "name": "Sorriso / Sinop - MT (Médio-Norte / Cerrado)",
+    "lat": -12.545,
+    "lon": -55.711,
+    "mean_annual_mm": 1557.0
+  },
+  {
+    "key": "rio_verde_go",
+    "label": "Rio Verde / Jataí - GO (Sudoeste Goiano - 1.294 mm)",
+    "name": "Rio Verde / Jataí - GO (Sudoeste Goiano)",
+    "lat": -17.797,
+    "lon": -50.926,
+    "mean_annual_mm": 1294.0
+  },
+  {
+    "key": "lem_ba",
+    "label": "Luís Eduardo Magalhães - BA (Matopiba / Oeste Baiano - 1.098 mm)",
+    "name": "Luís Eduardo Magalhães - BA (Matopiba / Oeste Baiano)",
+    "lat": -12.099,
+    "lon": -45.797,
+    "mean_annual_mm": 1098.0
+  },
+  {
+    "key": "londrina_pr",
+    "label": "Londrina / Maringá - PR (Norte Paranaense - 1.503 mm)",
+    "name": "Londrina / Maringá - PR (Norte Paranaense)",
+    "lat": -23.31,
+    "lon": -51.163,
+    "mean_annual_mm": 1503.0
+  },
+  {
+    "key": "passo_fundo_rs",
+    "label": "Passo Fundo - RS (Planalto Gaúcho - 1.741 mm)",
+    "name": "Passo Fundo - RS (Planalto Gaúcho)",
+    "lat": -28.263,
+    "lon": -52.408,
+    "mean_annual_mm": 1741.0
+  }
+]

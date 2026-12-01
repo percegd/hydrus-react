@@ -1,0 +1,541 @@
+{
+  "latossolo_argiloso": {
+    "soil_key": "latossolo_argiloso",
+    "sand_pct": null,
+    "clay_pct": null,
+    "texture": "argiloso",
+    "entries": [
+      {
+        "symbol": "N",
+        "kd": 0.02,
+        "citation": "Raij (2011) - Fertilidade do Solo e Adubação; Silva (2013)",
+        "description": "Em Latossolos muito argilosos e ácidos (horizonte B ácrico), óxidos de Fe/Al podem adsorver traços de NO3-.",
+        "texture": "argiloso",
+        "langmuir": null
+      },
+      {
+        "symbol": "K",
+        "kd": 0.85,
+        "citation": "Embrapa Solos; Pinho & Miranda (2014); Sparks (1987)",
+        "description": "Boa retenção na CTC pelas argilas e matéria orgânica. Menor teor em solução livre, menor lixiviação.",
+        "texture": "argiloso",
+        "langmuir": null
+      },
+      {
+        "symbol": "P",
+        "kd": 80.0,
+        "citation": "Novais & Smyth (1999); Raij (2011)",
+        "description": "Fixação quase total na fração sólida. O fósforo move-se milímetros por difusão.",
+        "texture": "argiloso",
+        "langmuir": {
+          "smax_mg_g": 1.6,
+          "kl_cm3_mg": 50.0,
+          "citation": "Novais & Smyth (1999); Raij (2011)",
+          "description": "CMAP alta em oxidos Fe/Al; fixacao quase total em baixa C."
+        }
+      },
+      {
+        "symbol": "S",
+        "kd": 0.4,
+        "citation": "Casagrande et al. (2003); Raij (2011)",
+        "description": "Em Latossolos argilosos, a adsorção aumenta consideravelmente em profundidade (horizonte B textural/latossólico).",
+        "texture": "argiloso",
+        "langmuir": null
+      },
+      {
+        "symbol": "Ca",
+        "kd": 2.2,
+        "citation": "Embrapa Solos; Raij (2011)",
+        "description": "Forte retenção na fração coloidal. Lixiviação insignificante na camada arável.",
+        "texture": "argiloso",
+        "langmuir": null
+      },
+      {
+        "symbol": "Mg",
+        "kd": 1.5,
+        "citation": "Embrapa Solos; Raij (2011)",
+        "description": "Boa retenção na fração coloidal de solos argilosos.",
+        "texture": "argiloso",
+        "langmuir": null
+      }
+    ]
+  },
+  "latossolo_medio": {
+    "soil_key": "latossolo_medio",
+    "sand_pct": null,
+    "clay_pct": null,
+    "texture": "medio",
+    "entries": [
+      {
+        "symbol": "N",
+        "kd": 0.0,
+        "citation": "SSSA Book Series (Sparks et al., 1996); Raij (2011)",
+        "description": "Praticamente nula adsorção. Pode apresentar retenção residual muito discreta em solos ácricos.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "K",
+        "kd": 0.45,
+        "citation": "Raij (2011); Ernani et al. (2007) - Química do Solo",
+        "description": "Equilíbrio intermediário entre potássio trocável na CTC e na solução.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "P",
+        "kd": 25.0,
+        "citation": "Novais & Smyth (1999); Embrapa Solos",
+        "description": "Altíssima adsorção/precipitação com Fe e Al. Lixiviação praticamente zero.",
+        "texture": "medio",
+        "langmuir": {
+          "smax_mg_g": 0.8,
+          "kl_cm3_mg": 30.0,
+          "citation": "Novais & Smyth (1999); Embrapa Solos",
+          "description": "CMAP intermediaria; isoterma concava satura sitios com dose alta."
+        }
+      },
+      {
+        "symbol": "S",
+        "kd": 0.15,
+        "citation": "Casagrande et al. (2003); Couto et al. (1979)",
+        "description": "Adsorção específica em óxidos de ferro e alumínio dependente do pH.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "Ca",
+        "kd": 1.2,
+        "citation": "Raij (2011); Havlin et al. (2014) - Soil Fertility and Fertilizers",
+        "description": "Boa adsorção na CTC em solos corrigidos com calcário.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "Mg",
+        "kd": 0.8,
+        "citation": "Raij (2011); Ernani et al. (2007)",
+        "description": "Retenção moderada na CTC.",
+        "texture": "medio",
+        "langmuir": null
+      }
+    ]
+  },
+  "neossolo_arenoso": {
+    "soil_key": "neossolo_arenoso",
+    "sand_pct": null,
+    "clay_pct": null,
+    "texture": "arenoso",
+    "entries": [
+      {
+        "symbol": "N",
+        "kd": 0.0,
+        "citation": "SSSA Book Series (Sparks et al., 1996); Raij (2011)",
+        "description": "Nitrato é um ânion livre repelido pelas cargas negativas das argilas. Mobilidade máxima.",
+        "texture": "arenoso",
+        "langmuir": null
+      },
+      {
+        "symbol": "K",
+        "kd": 0.2,
+        "citation": "Embrapa Solos (Boletim de Pesquisa 148); Sparks (1987)",
+        "description": "Baixa capacidade de troca catiônica (CTC < 4 cmolc/dm3). Retenção fraca, sujeito a lixiviação moderada.",
+        "texture": "arenoso",
+        "langmuir": null
+      },
+      {
+        "symbol": "P",
+        "kd": 5.0,
+        "citation": "Novais & Smyth (1999) - Fósforo em Solo e Planta; Raij (2011)",
+        "description": "Mesmo em areia, o fosfato tem forte afinidade química superficial (fixação).",
+        "texture": "arenoso",
+        "langmuir": {
+          "smax_mg_g": 0.3,
+          "kl_cm3_mg": 16.0,
+          "citation": "Novais & Smyth (1999) - Fosforo em Solo e Planta; Raij (2011)",
+          "description": "CMAP baixa em areia: poucos sitios Fe/Al; satura rapido."
+        }
+      },
+      {
+        "symbol": "S",
+        "kd": 0.05,
+        "citation": "Casagrande et al. (2003) - Adsorção de sulfato em solos brasileiros; Raij (2011)",
+        "description": "Pouca ou nenhuma adsorção na camada superficial arenosa. Alta lixiviação com chuvas volumosas.",
+        "texture": "arenoso",
+        "langmuir": null
+      },
+      {
+        "symbol": "Ca",
+        "kd": 0.6,
+        "citation": "U.S. EPA Soil Screening Guidance (EPA-540-R-96); Raij (2011)",
+        "description": "Cátion bivalente com maior energia de atração à CTC que o potássio.",
+        "texture": "arenoso",
+        "langmuir": null
+      },
+      {
+        "symbol": "Mg",
+        "kd": 0.35,
+        "citation": "Sparks et al. (1996); Raij (2011)",
+        "description": "Raio de hidratação maior que o Ca2+, resultando em menor força de ligação e maior mobilidade.",
+        "texture": "arenoso",
+        "langmuir": null
+      }
+    ]
+  },
+  "argissolo": {
+    "soil_key": "argissolo",
+    "sand_pct": null,
+    "clay_pct": null,
+    "texture": "medio",
+    "entries": [
+      {
+        "symbol": "N",
+        "kd": 0.0,
+        "citation": "SSSA Book Series (Sparks et al., 1996); Raij (2011)",
+        "description": "Praticamente nula adsorção. Pode apresentar retenção residual muito discreta em solos ácricos.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "K",
+        "kd": 0.45,
+        "citation": "Raij (2011); Ernani et al. (2007) - Química do Solo",
+        "description": "Equilíbrio intermediário entre potássio trocável na CTC e na solução.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "P",
+        "kd": 25.0,
+        "citation": "Novais & Smyth (1999); Embrapa Solos",
+        "description": "Altíssima adsorção/precipitação com Fe e Al. Lixiviação praticamente zero.",
+        "texture": "medio",
+        "langmuir": {
+          "smax_mg_g": 0.8,
+          "kl_cm3_mg": 30.0,
+          "citation": "Novais & Smyth (1999); Embrapa Solos",
+          "description": "CMAP intermediaria; isoterma concava satura sitios com dose alta."
+        }
+      },
+      {
+        "symbol": "S",
+        "kd": 0.15,
+        "citation": "Casagrande et al. (2003); Couto et al. (1979)",
+        "description": "Adsorção específica em óxidos de ferro e alumínio dependente do pH.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "Ca",
+        "kd": 1.2,
+        "citation": "Raij (2011); Havlin et al. (2014) - Soil Fertility and Fertilizers",
+        "description": "Boa adsorção na CTC em solos corrigidos com calcário.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "Mg",
+        "kd": 0.8,
+        "citation": "Raij (2011); Ernani et al. (2007)",
+        "description": "Retenção moderada na CTC.",
+        "texture": "medio",
+        "langmuir": null
+      }
+    ]
+  },
+  "franco": {
+    "soil_key": "franco",
+    "sand_pct": null,
+    "clay_pct": null,
+    "texture": "medio",
+    "entries": [
+      {
+        "symbol": "N",
+        "kd": 0.0,
+        "citation": "SSSA Book Series (Sparks et al., 1996); Raij (2011)",
+        "description": "Praticamente nula adsorção. Pode apresentar retenção residual muito discreta em solos ácricos.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "K",
+        "kd": 0.45,
+        "citation": "Raij (2011); Ernani et al. (2007) - Química do Solo",
+        "description": "Equilíbrio intermediário entre potássio trocável na CTC e na solução.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "P",
+        "kd": 25.0,
+        "citation": "Novais & Smyth (1999); Embrapa Solos",
+        "description": "Altíssima adsorção/precipitação com Fe e Al. Lixiviação praticamente zero.",
+        "texture": "medio",
+        "langmuir": {
+          "smax_mg_g": 0.8,
+          "kl_cm3_mg": 30.0,
+          "citation": "Novais & Smyth (1999); Embrapa Solos",
+          "description": "CMAP intermediaria; isoterma concava satura sitios com dose alta."
+        }
+      },
+      {
+        "symbol": "S",
+        "kd": 0.15,
+        "citation": "Casagrande et al. (2003); Couto et al. (1979)",
+        "description": "Adsorção específica em óxidos de ferro e alumínio dependente do pH.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "Ca",
+        "kd": 1.2,
+        "citation": "Raij (2011); Havlin et al. (2014) - Soil Fertility and Fertilizers",
+        "description": "Boa adsorção na CTC em solos corrigidos com calcário.",
+        "texture": "medio",
+        "langmuir": null
+      },
+      {
+        "symbol": "Mg",
+        "kd": 0.8,
+        "citation": "Raij (2011); Ernani et al. (2007)",
+        "description": "Retenção moderada na CTC.",
+        "texture": "medio",
+        "langmuir": null
+      }
+    ]
+  },
+  "areia_carsel": {
+    "soil_key": "areia_carsel",
+    "sand_pct": null,
+    "clay_pct": null,
+    "texture": "arenoso",
+    "entries": [
+      {
+        "symbol": "N",
+        "kd": 0.0,
+        "citation": "SSSA Book Series (Sparks et al., 1996); Raij (2011)",
+        "description": "Nitrato é um ânion livre repelido pelas cargas negativas das argilas. Mobilidade máxima.",
+        "texture": "arenoso",
+        "langmuir": null
+      },
+      {
+        "symbol": "K",
+        "kd": 0.2,
+        "citation": "Embrapa Solos (Boletim de Pesquisa 148); Sparks (1987)",
+        "description": "Baixa capacidade de troca catiônica (CTC < 4 cmolc/dm3). Retenção fraca, sujeito a lixiviação moderada.",
+        "texture": "arenoso",
+        "langmuir": null
+      },
+      {
+        "symbol": "P",
+        "kd": 5.0,
+        "citation": "Novais & Smyth (1999) - Fósforo em Solo e Planta; Raij (2011)",
+        "description": "Mesmo em areia, o fosfato tem forte afinidade química superficial (fixação).",
+        "texture": "arenoso",
+        "langmuir": {
+          "smax_mg_g": 0.3,
+          "kl_cm3_mg": 16.0,
+          "citation": "Novais & Smyth (1999) - Fosforo em Solo e Planta; Raij (2011)",
+          "description": "CMAP baixa em areia: poucos sitios Fe/Al; satura rapido."
+        }
+      },
+      {
+        "symbol": "S",
+        "kd": 0.05,
+        "citation": "Casagrande et al. (2003) - Adsorção de sulfato em solos brasileiros; Raij (2011)",
+        "description": "Pouca ou nenhuma adsorção na camada superficial arenosa. Alta lixiviação com chuvas volumosas.",
+        "texture": "arenoso",
+        "langmuir": null
+      },
+      {
+        "symbol": "Ca",
+        "kd": 0.6,
+        "citation": "U.S. EPA Soil Screening Guidance (EPA-540-R-96); Raij (2011)",
+        "description": "Cátion bivalente com maior energia de atração à CTC que o potássio.",
+        "texture": "arenoso",
+        "langmuir": null
+      },
+      {
+        "symbol": "Mg",
+        "kd": 0.35,
+        "citation": "Sparks et al. (1996); Raij (2011)",
+        "description": "Raio de hidratação maior que o Ca2+, resultando em menor força de ligação e maior mobilidade.",
+        "texture": "arenoso",
+        "langmuir": null
+      }
+    ]
+  },
+  "argila_pesada": {
+    "soil_key": "argila_pesada",
+    "sand_pct": null,
+    "clay_pct": null,
+    "texture": "argiloso",
+    "entries": [
+      {
+        "symbol": "N",
+        "kd": 0.02,
+        "citation": "Raij (2011) - Fertilidade do Solo e Adubação; Silva (2013)",
+        "description": "Em Latossolos muito argilosos e ácidos (horizonte B ácrico), óxidos de Fe/Al podem adsorver traços de NO3-.",
+        "texture": "argiloso",
+        "langmuir": null
+      },
+      {
+        "symbol": "K",
+        "kd": 0.85,
+        "citation": "Embrapa Solos; Pinho & Miranda (2014); Sparks (1987)",
+        "description": "Boa retenção na CTC pelas argilas e matéria orgânica. Menor teor em solução livre, menor lixiviação.",
+        "texture": "argiloso",
+        "langmuir": null
+      },
+      {
+        "symbol": "P",
+        "kd": 80.0,
+        "citation": "Novais & Smyth (1999); Raij (2011)",
+        "description": "Fixação quase total na fração sólida. O fósforo move-se milímetros por difusão.",
+        "texture": "argiloso",
+        "langmuir": {
+          "smax_mg_g": 1.6,
+          "kl_cm3_mg": 50.0,
+          "citation": "Novais & Smyth (1999); Raij (2011)",
+          "description": "CMAP alta em oxidos Fe/Al; fixacao quase total em baixa C."
+        }
+      },
+      {
+        "symbol": "S",
+        "kd": 0.4,
+        "citation": "Casagrande et al. (2003); Raij (2011)",
+        "description": "Em Latossolos argilosos, a adsorção aumenta consideravelmente em profundidade (horizonte B textural/latossólico).",
+        "texture": "argiloso",
+        "langmuir": null
+      },
+      {
+        "symbol": "Ca",
+        "kd": 2.2,
+        "citation": "Embrapa Solos; Raij (2011)",
+        "description": "Forte retenção na fração coloidal. Lixiviação insignificante na camada arável.",
+        "texture": "argiloso",
+        "langmuir": null
+      },
+      {
+        "symbol": "Mg",
+        "kd": 1.5,
+        "citation": "Embrapa Solos; Raij (2011)",
+        "description": "Boa retenção na fração coloidal de solos argilosos.",
+        "texture": "argiloso",
+        "langmuir": null
+      }
+    ]
+  },
+  "pub_lva_arenoso": {
+    "soil_key": "pub_lva_arenoso",
+    "sand_pct": null,
+    "clay_pct": null,
+    "texture": "arenoso",
+    "entries": [
+      {
+        "symbol": "N",
+        "kd": 0.0,
+        "citation": "Coluna experimental de Latossolo Vermelho-Amarelo arenoso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Latossolo Vermelho-Amarelo.",
+        "texture": null,
+        "langmuir": null
+      },
+      {
+        "symbol": "K",
+        "kd": 0.235,
+        "citation": "Coluna experimental de Latossolo Vermelho-Amarelo arenoso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Latossolo Vermelho-Amarelo.",
+        "texture": null,
+        "langmuir": null
+      },
+      {
+        "symbol": "P",
+        "kd": 5.0,
+        "citation": "Coluna experimental de Latossolo Vermelho-Amarelo arenoso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Latossolo Vermelho-Amarelo.",
+        "texture": null,
+        "langmuir": null
+      },
+      {
+        "symbol": "S",
+        "kd": 0.0,
+        "citation": "Coluna experimental de Latossolo Vermelho-Amarelo arenoso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Latossolo Vermelho-Amarelo.",
+        "texture": null,
+        "langmuir": null
+      },
+      {
+        "symbol": "Ca",
+        "kd": 2.0411,
+        "citation": "Coluna experimental de Latossolo Vermelho-Amarelo arenoso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Latossolo Vermelho-Amarelo.",
+        "texture": null,
+        "langmuir": null
+      },
+      {
+        "symbol": "Mg",
+        "kd": 0.0,
+        "citation": "Coluna experimental de Latossolo Vermelho-Amarelo arenoso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Latossolo Vermelho-Amarelo.",
+        "texture": null,
+        "langmuir": null
+      }
+    ]
+  },
+  "pub_nv_argiloso": {
+    "soil_key": "pub_nv_argiloso",
+    "sand_pct": null,
+    "clay_pct": null,
+    "texture": "argiloso",
+    "entries": [
+      {
+        "symbol": "N",
+        "kd": 0.02,
+        "citation": "Coluna experimental de Nitossolo Vermelho argiloso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Nitossolo Vermelho Eutrófico.",
+        "texture": null,
+        "langmuir": null
+      },
+      {
+        "symbol": "K",
+        "kd": 0.5189,
+        "citation": "Coluna experimental de Nitossolo Vermelho argiloso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Nitossolo Vermelho Eutrófico.",
+        "texture": null,
+        "langmuir": null
+      },
+      {
+        "symbol": "P",
+        "kd": 80.0,
+        "citation": "Coluna experimental de Nitossolo Vermelho argiloso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Nitossolo Vermelho Eutrófico.",
+        "texture": null,
+        "langmuir": null
+      },
+      {
+        "symbol": "S",
+        "kd": 0.0332,
+        "citation": "Coluna experimental de Nitossolo Vermelho argiloso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Nitossolo Vermelho Eutrófico.",
+        "texture": null,
+        "langmuir": null
+      },
+      {
+        "symbol": "Ca",
+        "kd": 0.2289,
+        "citation": "Coluna experimental de Nitossolo Vermelho argiloso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Nitossolo Vermelho Eutrófico.",
+        "texture": null,
+        "langmuir": null
+      },
+      {
+        "symbol": "Mg",
+        "kd": 0.146,
+        "citation": "Coluna experimental de Nitossolo Vermelho argiloso (Pinho & Miranda, 2014)",
+        "description": "Ajustado em coluna experimental de Nitossolo Vermelho Eutrófico.",
+        "texture": null,
+        "langmuir": null
+      }
+    ]
+  }
+}

@@ -3,14 +3,11 @@
 import { useEffect, useState } from "react";
 import ClimateTable, { APP_DAY_DEFAULT } from "./ClimateTable";
 import HelpIcon from "./HelpIcon";
+import { CLIMATE_EXAMPLE_CSV, CLIMATE_EXAMPLE_FILENAME, HUBS, SCENARIOS, climateSeries, seriesInfoText } from "../lib/catalogs";
 import {
   ApiError,
-  getClimateExample,
-  getHubSeries,
-  getHubs,
   parseClimateFile,
   type ClimateRow,
-  type HubInfo,
 } from "../lib/api";
 
 export type RainMode = "uniform" | "hub" | "upload";
@@ -20,12 +17,6 @@ export const WATER_SOURCE_OPTIONS = [
   "Série climática",
   "Upload de série diária",
   "Lâmina de chuva/irrigação",
-] as const;
-
-export const SCENARIO_OPTIONS = [
-  { value: "seco", label: "Ano Seco" },
-  { value: "medio", label: "Ano Médio" },
-  { value: "chuvoso", label: "Ano Chuvoso" },
 ] as const;
 
 export function rainModeToWaterSource(mode: RainMode): string {
@@ -38,10 +29,6 @@ export function waterSourceToRainMode(source: string): RainMode {
   if (source === "Série climática") return "hub";
   if (source === "Upload de série diária") return "upload";
   return "uniform";
-}
-
-function emptyRows(n = 365): ClimateRow[] {
-  return Array.from({ length: n }, (_, i) => ({ day: i + 1, rain_mm: 0, et0_mm: 4.0 }));
 }
 
 type Props = {
@@ -208,7 +195,7 @@ export default function StepWater(props: Props) {
   const {
     days, setDays, rainMode, setRainMode, rainMm, setRainMm, moisture, setMoisture, et0, setEt0,
     hasCrop, cropKc, cropHeightM, seasonalMoisture, setSeasonalMoisture, advEt, setAdvEt, evap, setEvap, transp, setTransp,
-    climateRows, setClimateRows, hubKey, setHubKey, hubLabel, setHubLabel, hubScenario, setHubScenario,
+    climateRows, setClimateRows, hubKey, setHubKey, setHubLabel, hubScenario, setHubScenario,
     appDay, setAppDay, printDaysLamina, setPrintDaysLamina, obsDepths, setObsDepths,
     useDualKc, activeDay1, kcbDay1, keDay1, etVaries,
     analysisStart, setAnalysisStart, analysisEnd, setAnalysisEnd, printDays, setPrintDays,
@@ -217,56 +204,32 @@ export default function StepWater(props: Props) {
   } = props;
   const timeWord = timeUnit === "hours" ? "horas" : timeUnit === "minutes" ? "minutos" : "dias";
   const fluxUnit = timeUnit === "hours" ? "cm/h" : timeUnit === "minutes" ? "cm/min" : "cm/dia";
-  const [hubs, setHubs] = useState<HubInfo[]>([]);
   const [hubError, setHubError] = useState("");
-  const [seriesInfo, setSeriesInfo] = useState("");
+  const [seriesInfo, setSeriesInfo] = useState(() => {
+    const opened = climateSeries(hubKey, hubScenario);
+    return opened ? seriesInfoText(opened) : "";
+  });
   const [uploadStatus, setUploadStatus] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [uploading, setUploading] = useState(false);
-  const [exampleCsv, setExampleCsv] = useState("");
   const [mapOk, setMapOk] = useState(true);
 
-  useEffect(() => {
-    getHubs().then(setHubs).catch((e) => setHubError(e instanceof Error ? e.message : String(e)));
-    getClimateExample().then((ex) => setExampleCsv(ex.csv)).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Polo padrão: Piracicaba (default do Gradio).
-  useEffect(() => {
-    if (!hubKey && hubs.length > 0) {
-      const def = hubs.find((h) => h.key === "piracicaba_sp") ?? hubs[0];
-      setHubKey(def.key);
+  function showHubSeries(key: string, scenario: string) {
+    const series = climateSeries(key, scenario);
+    if (!series) {
+      setHubError("Série climática indisponível para este polo.");
+      return;
     }
-    // Mantém o rótulo exato do seletor p/ series_source_label do laudo.
-    if (hubKey && !hubLabel && hubs.length > 0) {
-      const found = hubs.find((h) => h.key === hubKey);
-      if (found) setHubLabel(found.label);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hubs, hubKey]);
-
-  // Trocar polo/cenário preenche a tabela (como os handlers do Gradio).
-  async function loadSeries(key: string, scenario: string) {
-    if (!key) return;
     setHubError("");
-    try {
-      const s = await getHubSeries(key, scenario);
-      setClimateRows(s.rows.map((r) => ({ ...r })));
-      setHubLabel(s.hub_label);
-      const yr = s.year ? ` (ano observado ${s.year})` : "";
-      setSeriesInfo(`${s.hub_label} — ${s.scenario_label}${yr}: ${s.total_rain_mm.toFixed(1)} mm em ${s.days} dias.`);
-    } catch (e) {
-      setHubError(e instanceof ApiError ? e.message : String(e instanceof Error ? e.message : e));
-    }
+    setClimateRows(series.rows.map((r) => ({ ...r })));
+    setHubLabel(series.hub_label);
+    setSeriesInfo(seriesInfoText(series));
   }
 
-  useEffect(() => {
-    if (rainMode === "hub" && hubKey) {
-      loadSeries(hubKey, hubScenario);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rainMode, hubKey, hubScenario]);
+  function chooseRainMode(mode: RainMode) {
+    setRainMode(mode);
+    if (mode === "hub") showHubSeries(hubKey, hubScenario);
+  }
 
   useEffect(() => {
     setMapOk(true);
@@ -291,11 +254,11 @@ export default function StepWater(props: Props) {
   }
 
   function downloadExample() {
-    const blob = new Blob([exampleCsv], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([CLIMATE_EXAMPLE_CSV], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "serie_exemplo.csv";
+    a.download = CLIMATE_EXAMPLE_FILENAME;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -349,7 +312,7 @@ export default function StepWater(props: Props) {
               name="water-source"
               value={o.value}
               checked={rainMode === o.value}
-              onChange={() => setRainMode(o.value)}
+              onChange={() => chooseRainMode(o.value)}
             />
             <span className="choice-icon">{o.icon}</span>
             {o.label}
@@ -490,21 +453,21 @@ export default function StepWater(props: Props) {
             </div>
             <div className="polo-controls-col">
               <Field label="Polo agrícola">
-                <select value={hubKey} onChange={(e) => setHubKey(e.target.value)}>
-                  {hubs.map((h) => (
+                <select value={hubKey} onChange={(e) => { setHubKey(e.target.value); showHubSeries(e.target.value, hubScenario); }}>
+                  {HUBS.map((h) => (
                     <option key={h.key} value={h.key}>{h.label}</option>
                   ))}
                 </select>
               </Field>
               <div className="choice-cards-3" role="radiogroup" aria-label="Regime de chuva" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-                {SCENARIO_OPTIONS.map((o) => (
+                {SCENARIOS.map((o) => (
                   <label key={o.value} className={`choice-card${hubScenario === o.value ? " selected" : ""}`} style={{ padding: "16px 10px 14px 10px" }}>
                     <input
                       type="radio"
                       name="scenario"
                       value={o.value}
                       checked={hubScenario === o.value}
-                      onChange={() => setHubScenario(o.value)}
+                      onChange={() => { setHubScenario(o.value); showHubSeries(hubKey, o.value); }}
                     />
                     <span className="choice-icon sm">{SCENARIO_ICONS[o.value]}</span>
                     <span style={{ fontSize: 13.5 }}>{o.label}</span>
@@ -529,7 +492,7 @@ export default function StepWater(props: Props) {
               <input type="file" accept=".xlsx,.xls,.csv" onChange={handleFile} disabled={uploading} style={{ height: "auto", paddingTop: 10 }} />
             </Field>
             <span style={{ alignSelf: "end" }}>
-              <button type="button" className="btn" onClick={downloadExample} disabled={!exampleCsv}>
+              <button type="button" className="btn" onClick={downloadExample}>
                 Baixar tabela-exemplo (.csv)
               </button>
             </span>
@@ -573,4 +536,4 @@ export default function StepWater(props: Props) {
   );
 }
 
-export { APP_DAY_DEFAULT, emptyRows };
+export { APP_DAY_DEFAULT };

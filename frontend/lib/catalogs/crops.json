@@ -1,0 +1,110 @@
+[
+  {
+    "key": "milho",
+    "name": "Milho",
+    "root_depth_cm": 40.0,
+    "kc": 1.05,
+    "h1": -15.0,
+    "h2": -30.0,
+    "h3": -450.0,
+    "h4": -8000.0,
+    "height_m": 2.0,
+    "adult_perennial": false
+  },
+  {
+    "key": "soja",
+    "name": "Soja",
+    "root_depth_cm": 35.0,
+    "kc": 1.0,
+    "h1": -15.0,
+    "h2": -30.0,
+    "h3": -450.0,
+    "h4": -12000.0,
+    "height_m": 0.8,
+    "adult_perennial": false
+  },
+  {
+    "key": "milho_inicial",
+    "name": "Milho (Estágio Vegetativo Inicial - V3/V4)",
+    "root_depth_cm": 25.0,
+    "kc": 0.5,
+    "h1": -15.0,
+    "h2": -30.0,
+    "h3": -400.0,
+    "h4": -8000.0,
+    "height_m": 2.0,
+    "adult_perennial": false
+  },
+  {
+    "key": "milho_desenvolvimento",
+    "name": "Milho (Desenvolvimento / Florescimento - V8/VT)",
+    "root_depth_cm": 60.0,
+    "kc": 1.2,
+    "h1": -15.0,
+    "h2": -30.0,
+    "h3": -500.0,
+    "h4": -8000.0,
+    "height_m": 2.0,
+    "adult_perennial": false
+  },
+  {
+    "key": "soja_inicial",
+    "name": "Soja (V2/V3)",
+    "root_depth_cm": 20.0,
+    "kc": 0.4,
+    "h1": -15.0,
+    "h2": -30.0,
+    "h3": -400.0,
+    "h4": -12000.0,
+    "height_m": 0.8,
+    "adult_perennial": false
+  },
+  {
+    "key": "soja_desenvolvimento",
+    "name": "Soja (R1/R5 - Enchimento)",
+    "root_depth_cm": 50.0,
+    "kc": 1.15,
+    "h1": -15.0,
+    "h2": -30.0,
+    "h3": -500.0,
+    "h4": -12000.0,
+    "height_m": 0.8,
+    "adult_perennial": false
+  },
+  {
+    "key": "cana_de_acucar",
+    "name": "Cana-de-açúcar (Cana-planta ou soca estabelecida)",
+    "root_depth_cm": 80.0,
+    "kc": 1.25,
+    "h1": -15.0,
+    "h2": -30.0,
+    "h3": -600.0,
+    "h4": -15000.0,
+    "height_m": 3.0,
+    "adult_perennial": true
+  },
+  {
+    "key": "cafe",
+    "name": "Café Adulto",
+    "root_depth_cm": 70.0,
+    "kc": 0.95,
+    "h1": -15.0,
+    "h2": -30.0,
+    "h3": -600.0,
+    "h4": -12000.0,
+    "height_m": 2.5,
+    "adult_perennial": true
+  },
+  {
+    "key": "hortalicas",
+    "name": "Hortaliças / Olerícolas (Alface/Tomate)",
+    "root_depth_cm": 25.0,
+    "kc": 1.05,
+    "h1": -10.0,
+    "h2": -20.0,
+    "h3": -300.0,
+    "h4": -5000.0,
+    "height_m": 0.6,
+    "adult_perennial": false
+  }
+]

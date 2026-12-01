@@ -1,0 +1,14 @@
+[
+  {
+    "value": "seco",
+    "label": "Ano Seco"
+  },
+  {
+    "value": "medio",
+    "label": "Ano Médio"
+  },
+  {
+    "value": "chuvoso",
+    "label": "Ano Chuvoso"
+  }
+]
