@@ -669,7 +669,7 @@ input[type="range"]::-moz-range-thumb {
 .water-only-note li { margin: 2px 0; }
 
 /* Toggle "Solo Personalizado" ao lado do dropdown */
-.custom-toggle-chk { display: flex; align-items: center; min-height: 22px; margin: 2px 0 0 0; }
+.custom-toggle-chk { display: flex; align-items: center; gap: 10px; min-height: 22px; margin: 2px 0 0 0; }
 .custom-toggle-chk label { display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--text); font-weight: 500; font-size: 14.5px; white-space: nowrap; margin: 0; }
 
 /* Badge de textura do solo personalizado */
@@ -850,6 +850,10 @@ input[type="range"]::-moz-range-thumb {
 .metrics-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 18px 0 36px 0; align-items: stretch; }
 .metrics-card-grid:has(+ .solute-balance-list) { margin-bottom: 12px; }
 .ext-warn { color: #9a3412; font-size: 13px; margin: 8px 0; }
+.advanced-block { margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 4px; }
+.advanced-block > summary { cursor: pointer; font-weight: 600; font-size: 14.5px; color: #334155; padding: 8px 0; }
+.advanced-block[open] > summary { margin-bottom: 8px; }
+.solute-balance-head .metric-sub { white-space: normal; line-height: 1.4; max-width: 42rem; }
 .metric-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 16px 18px; }
 .metric-icon {
   width: 34px; height: 34px; border-radius: 9px; background: var(--accent-soft); color: var(--accent);

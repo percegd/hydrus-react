@@ -489,6 +489,14 @@ export default function Home() {
     if (unnamedCustom) { openValidation(["Outro soluto: informe o nome/símbolo da espécie (ex: Br⁻, Cl⁻, Atrazina) ou desmarque a linha."]); return; }
     const inletNum = parseFloat(String(inletConc).replace(",", "."));
     const hasInlet = Number.isFinite(inletNum) && inletNum >= 0 && String(inletConc).trim() !== "";
+    const customNeedsMolar = !waterOnly && concUnit === "mmol_l" && hasInlet && rows.some((r) => r.custom && r.active);
+    if (customNeedsMolar) {
+      const molarNum = parseFloat(String(molarMass).replace(",", "."));
+      if (!Number.isFinite(molarNum) || molarNum <= 0) {
+        openValidation(["Outro soluto: informe a massa molar (g/mol) para converter mmol/L."]);
+        return;
+      }
+    }
     const solutes = waterOnly ? [] : rows
       .filter((r) => r.active)
       .map((r) => {
@@ -974,8 +982,6 @@ export default function Home() {
                 setCropAgeDap={handleCropAgeDapChange}
                 plantingDay={plantingDay}
                 setPlantingDay={handlePlantingDayChange}
-                afterHarvest={afterHarvest}
-                setAfterHarvest={setAfterHarvest}
                 rootGrowth={rootGrowth}
                 setRootGrowth={setRootGrowth}
                 measuredRoot={measuredRoot}
@@ -1034,13 +1040,6 @@ export default function Home() {
                 setConcUnit={setConcUnit}
                 molarMass={molarMass}
                 setMolarMass={setMolarMass}
-                laminaMm={(() => {
-                  if (topBc !== "flux" || rainMode !== "uniform") return "";
-                  const q = num(fluxTop, 0);
-                  const dur = num(days, 0);
-                  const cm = timeUnit === "hours" ? q * dur : timeUnit === "minutes" ? q * dur : q * dur;
-                  return String(Math.round(cm * 10 * 1000) / 1000);
-                })()}
               />
             )}
 
@@ -1123,6 +1122,7 @@ export default function Home() {
                 rootDepth={rootDepth}
                 appliedMm={appliedMm}
                 hasCrop={isCom}
+                useDualKc={useDualKc}
                 soluteMeta={soluteMeta}
                 onDownloadExcel={downloadExcel}
                 onDownloadGraphs={downloadGraphs}

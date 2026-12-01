@@ -192,6 +192,50 @@ def test_step1_has_no_scenario_selector() -> None:
         assert _CLASSROOM.search(text) is None, path
 
 
+def test_ui_audit_keeps_fields_reachable_and_hides_dead_ones() -> None:
+    """Auditoria de UI: calendário condicional, Avançado, gráficos e resultados."""
+    soil = (_ROOT / "frontend/components/StepSoil.tsx").read_text(encoding="utf-8")
+    water = (_ROOT / "frontend/components/StepWater.tsx").read_text(encoding="utf-8")
+    nutrients = (_ROOT / "frontend/components/StepNutrients.tsx").read_text(encoding="utf-8")
+    results = (_ROOT / "frontend/components/Results.tsx").read_text(encoding="utf-8")
+    page = (_ROOT / "frontend/app/page.tsx").read_text(encoding="utf-8")
+    assert 'label="Após a colheita"' not in soil
+    assert "Solo nu antes do plantio." in soil
+    assert "useDualKc && <p className=\"field-hint\">Solo nu antes do plantio.</p>" in soil
+    assert "calendarOn" in soil
+    assert "<summary>Avançado</summary>" in soil
+    assert "A tortuosidade altera fortemente a evaporação." in soil
+    assert 'helpKey="dz_cm"' in soil
+    assert 'helpKey="fed_h1"' in soil
+    assert "obrigatório" not in water
+    assert "<summary>Opções dos gráficos</summary>" in water
+    assert "<summary>Avançado</summary>" in water
+    assert 'helpKey="top_bc"' in water
+    assert 'helpKey="time_unit"' in water
+    assert 'helpKey="ic_mode"' in water
+    assert "Concentração na água de entrada (substitui a dose)" in nutrients
+    assert "substitui a dose do fertilizante para todos os nutrientes" in nutrients
+    assert "Massa molar do outro soluto" in nutrients
+    assert 'concUnit === "mmol_l" && customActive' in nutrients
+    assert "kg/ha = mg/L" not in nutrients
+    assert 'helpKey="disp_tab"' in nutrients
+    assert "col-disp" not in nutrients
+    assert "Ainda no solo ao final" in results
+    assert "Lixiviado" in results
+    assert "ConcVol" not in results
+    assert "Atravessou o fundo" not in results
+    assert "Precisão do cálculo" in results
+    assert "Evapotranspiração da cultura" in results
+    assert "Erro de balanço de" in results
+    assert "runoff_mm > 0.05" in results
+    assert "after_harvest: afterHarvest" in page
+    assert "dz_cm:" in page
+    assert "inlet_conc:" in page
+    assert "molar_mass_g_mol:" in page
+    for path in (soil, water, nutrients, results, page):
+        assert _CLASSROOM.search(path) is None
+
+
 def test_expired_job_endpoints() -> None:
     with TestClient(app) as client:
         for path in ("/jobs/nope123/steps", "/jobs/nope123/graphs.zip"):

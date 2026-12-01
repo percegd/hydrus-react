@@ -31,6 +31,7 @@ type Props = {
   rootDepth: number;
   appliedMm: number | null;
   hasCrop: boolean;
+  useDualKc: boolean;
   soluteMeta?: Record<string, SoluteMeta>;
   onDownloadExcel: () => void;
   onDownloadGraphs: () => void;
@@ -84,21 +85,34 @@ function LeafIcon() {
   );
 }
 
-function BalanceIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" />
-      <path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" />
-      <path d="M7 21h10" />
-      <path d="M12 3v18" />
-      <path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2" />
-    </svg>
-  );
-}
-
 function fmtPeak(v: number | null | undefined): string {
   if (v === null || v === undefined || (typeof v === "number" && Number.isNaN(v))) return "indefinido";
   return `${v.toFixed(1)} cm`;
+}
+
+function br(n: number, digits: number): string {
+  return n.toFixed(digits).replace(".", ",");
+}
+
+function brFlex(n: number): string {
+  const rounded = Math.round(n * 10) / 10;
+  if (Number.isInteger(rounded)) return String(rounded);
+  return rounded.toFixed(1).replace(".", ",");
+}
+
+const MOLAR_G_MOL: Record<string, number> = {
+  N: 14.007,
+  K: 39.0983,
+  P: 30.973761,
+  S: 32.065,
+  CA: 40.078,
+  MG: 24.305,
+};
+
+function molarOf(symbol: string, explicit: number | null | undefined): number {
+  const known = MOLAR_G_MOL[symbol.trim().toUpperCase()];
+  if (known) return known;
+  return explicit && explicit > 0 ? explicit : 0;
 }
 
 /* URLs de tela são relativas ("/jobs/{id}/tela/<nome>.png"); o rewrite /api -> backend serve. */
@@ -109,7 +123,7 @@ function screenSrc(u: string | null | undefined): string | null {
 }
 
 export default function Results(props: Props) {
-  const { jobState, elapsed, result, report, steps, rootDepth, appliedMm, soluteMeta, hasCrop, onDownloadExcel, onDownloadGraphs, onDownloadHydrus, onLoadReport, onLoadSteps } = props;
+  const { jobState, elapsed, result, report, steps, rootDepth, appliedMm, soluteMeta, hasCrop, useDualKc, onDownloadExcel, onDownloadGraphs, onDownloadHydrus, onLoadReport, onLoadSteps } = props;
 
   /* Laudo + passo a passo carregados automaticamente quando o resultado chega
      (o Gradio concatena os dois no mesmo card: report = f"{laudo}\n\n---\n\n{passo}"). */
@@ -167,49 +181,65 @@ export default function Results(props: Props) {
         <>
           {/* Água numa faixa de cartões iguais. Cada soluto fica fora dela,
               na largura toda, para o detalhe não esticar a linha. */}
+          {wb && wb.balance_error_pct != null && wb.balance_error_pct > 1 && (
+            <p className="ext-warn">Erro de balanço de {br(wb.balance_error_pct, 2)}% (acima de 1%).</p>
+          )}
           <div className="metrics-card-grid">
             <div className="metric-card">
               <div className="metric-icon"><RainIcon /></div>
               <div className="metric-value">{appliedVal != null ? `${appliedVal.toFixed(1)} mm` : "—"}</div>
               <div className="metric-label">{appliedLabel}</div>
             </div>
-            <div className="metric-card">
-              <div className="metric-icon"><RainIcon /></div>
-              <div className="metric-value">{wb ? `${(wb.infiltration_mm ?? wb.applied_mm - wb.runoff_mm).toFixed(1)} mm` : "—"}</div>
-              <div className="metric-label">Infiltração real</div>
-              {wb && wb.runoff_mm > 0.05 && (
+            {wb && wb.runoff_mm > 0.05 && (
+              <div className="metric-card">
+                <div className="metric-icon"><RainIcon /></div>
+                <div className="metric-value">{`${(wb.infiltration_mm ?? wb.applied_mm - wb.runoff_mm).toFixed(1)} mm`}</div>
+                <div className="metric-label">Infiltração real</div>
                 <div className="metric-sub">Escoamento {wb.runoff_mm.toFixed(1)} mm</div>
-              )}
-            </div>
+              </div>
+            )}
             <div className="metric-card">
               <div className="metric-icon"><LayersIcon /></div>
               <div className="metric-value">{wb ? `${wb.storage_mm >= 0 ? "+" : ""}${wb.storage_mm.toFixed(1)} mm` : "—"}</div>
               <div className="metric-label">Δ armazenamento</div>
             </div>
-            <div className="metric-card">
-              <div className="metric-icon"><SunIcon /></div>
-              <div className="metric-value">{wb?.evap_mm != null ? `${wb.evap_mm.toFixed(1)} mm` : "—"}</div>
-              <div className="metric-label">Evaporação</div>
-            </div>
-            {hasCrop && (
+            {hasCrop && !useDualKc ? (
               <div className="metric-card">
                 <div className="metric-icon"><LeafIcon /></div>
-                <div className="metric-value">{wb?.transp_mm != null ? `${wb.transp_mm.toFixed(1)} mm` : "—"}</div>
-                <div className="metric-label">Transpiração</div>
+                <div className="metric-value">{wb ? `${((wb.evap_mm ?? 0) + (wb.transp_mm ?? 0)).toFixed(1)} mm` : "—"}</div>
+                <div className="metric-label">Evapotranspiração da cultura</div>
               </div>
+            ) : (
+              <>
+                <div className="metric-card">
+                  <div className="metric-icon"><SunIcon /></div>
+                  <div className="metric-value">{wb?.evap_mm != null ? `${wb.evap_mm.toFixed(1)} mm` : "—"}</div>
+                  <div className="metric-label">Evaporação</div>
+                </div>
+                {hasCrop && (
+                  <div className="metric-card">
+                    <div className="metric-icon"><LeafIcon /></div>
+                    <div className="metric-value">{wb?.transp_mm != null ? `${wb.transp_mm.toFixed(1)} mm` : "—"}</div>
+                    <div className="metric-label">Transpiração</div>
+                  </div>
+                )}
+              </>
             )}
             <div className="metric-card">
               <div className="metric-icon"><DrainIcon /></div>
               <div className="metric-value">{drainageVal != null ? `${drainageVal.toFixed(1)} mm` : "—"}</div>
               <div className="metric-label">{drainageLabel}</div>
             </div>
-            <div className="metric-card">
-              <div className="metric-icon"><BalanceIcon /></div>
-              <div className="metric-value">{wb && wb.balance_error_mm != null ? `${wb.balance_error_mm >= 0 ? "+" : ""}${wb.balance_error_mm.toFixed(2)} mm` : "—"}</div>
-              <div className="metric-label">Erro de balanço</div>
-              {wb && wb.balance_error_pct != null && <div className="metric-sub">WatBalR {wb.balance_error_pct.toFixed(2)}%</div>}
-            </div>
           </div>
+          {wb && wb.balance_error_pct != null && (
+            <details className="advanced-block">
+              <summary>Detalhes técnicos</summary>
+              <p className="hint-text">
+                Precisão do cálculo: {br(wb.balance_error_pct, 2)}%{wb.balance_error_pct < 1 ? " (bom, abaixo de 1%)" : ""}.
+                {wb.balance_error_mm != null ? ` Resíduo ${wb.balance_error_mm >= 0 ? "+" : ""}${br(wb.balance_error_mm, 2)} mm.` : ""}
+              </p>
+            </details>
+          )}
           {result.level_rows && result.level_rows.length > 0 && (result.time_unit !== "days" || result.top_bc !== "atmospheric") && (
             <div className="climate-table-wrap" style={{ marginTop: 16 }}>
               <table className="climate-table">
@@ -253,58 +283,51 @@ export default function Results(props: Props) {
                 const bottomKg = kgOf(s.bottom_kg_ha, s.bottom_pct);
                 const uptKg = kgOf(s.uptaken_kg_ha, s.uptaken_pct);
                 const capKg = kgOf(s.capsule_kg_ha, s.capsule_pct ?? 0);
-                const resKg = s.residual_kg_ha ?? 0;
-                const tableDose = s.dose_input_kg_ha ?? dose;
-                const inputKg = s.input_kg_ha ?? dose;
-                const inputTxt = resKg > 0.005
-                  ? `de ${inputKg.toFixed(1)} kg/ha (dose ${tableDose.toFixed(1)} + residual ${resKg.toFixed(1)})`
-                  : s.is_fertigation
-                    ? `de ${dose.toFixed(1)} kg/ha injetados (fertirrigação)`
-                    : `de ${dose.toFixed(0)} kg/ha aplicados`;
+                const inputKg = s.input_kg_ha ?? ((s.dose_input_kg_ha ?? dose) + (s.residual_kg_ha ?? 0));
                 const pctKg = (pct: number, kg: number) => `${pct.toFixed(1)}% · ${kg.toFixed(1)} kg/ha`;
                 const profilePct = s.profile_pct ?? (s.retained_root_pct + s.below_profile_pct);
                 const profileKg = s.profile_kg_ha ?? (retainedKg + belowKg);
                 const rows: { label: string; value: string }[] = [];
-                // Sem raiz, "zona radicular" e "abaixo da raiz" repetem o perfil
-                // inteiro (a camada cai no fundo do domínio). O número grande já é o ConcVol.
+                const tech: { label: string; value: string }[] = [];
                 if (hasCrop) {
                   rows.push({ label: `Zona radicular (0–${rootDepth.toFixed(0)} cm)`, value: pctKg(s.retained_root_pct, retainedKg) });
                   rows.push({ label: "Abaixo da raiz, no perfil", value: pctKg(s.below_profile_pct, belowKg) });
                 }
-                rows.push({ label: `Atravessou o fundo (${zmax.toFixed(0)} cm)`, value: pctKg(s.bottom_pct, bottomKg) });
+                rows.push({ label: `Lixiviado (${zmax.toFixed(0)} cm)`, value: pctKg(s.bottom_pct, bottomKg) });
                 if (hasCrop) {
                   const capNote = s.uptake_capped ? " (teto da demanda)" : "";
                   const capKgNote = s.uptake_capped && s.uptake_cap_kg_ha != null ? ` · teto ${Number(s.uptake_cap_kg_ha).toFixed(1)} kg/ha` : "";
                   rows.push({ label: `Absorvido pela cultura${capNote}${capKgNote}`, value: pctKg(s.uptaken_pct, uptKg) });
                 }
-                const closure = s.mass_closure_pct ?? 0;
-                rows.push({ label: "Erro de massa (CncBalR)", value: `${closure >= 0 ? "+" : ""}${closure.toFixed(2)}%` });
                 if ((s.capsule_pct ?? 0) > 0.05) {
                   rows.push({ label: "Ainda no grânulo (não liberado)", value: pctKg(s.capsule_pct ?? 0, capKg) });
                 }
+                rows.push({ label: "Pico no perfil", value: fmtPeak(s.peak_depth_cm) });
+                const closure = s.mass_closure_pct ?? 0;
+                tech.push({ label: "Erro de massa", value: `${closure >= 0 ? "+" : ""}${br(closure, 2)}%` });
                 if (s.fertigation_c0_mg_l != null && s.fertigation_c0_mg_l > 0) {
                   const cMg = s.fertigation_c0_mg_l;
-                  const M = result.molar_mass_g_mol;
-                  const showMmol = result.conc_unit === "mmol_l" && M;
-                  rows.push({
+                  const M = molarOf(s.symbol, result.molar_mass_g_mol);
+                  const showMmol = result.conc_unit === "mmol_l" && M > 0;
+                  tech.push({
                     label: s.is_fertigation ? "C₀ calculado (= dose ÷ lâmina na injeção)" : "C₀ na água de entrada",
-                    value: showMmol ? `${cMg.toFixed(3)} mg/L · ${(cMg / M).toFixed(4)} mmol/L` : `${cMg.toFixed(1)} mg/L`,
+                    value: showMmol ? `${br(cMg, 3)} mg/L · ${br(cMg / M, 4)} mmol/L` : `${br(cMg, 1)} mg/L`,
                   });
                 }
-                rows.push({ label: "Pico no perfil", value: fmtPeak(s.peak_depth_cm) });
-                if (Number.isFinite(kdNum)) rows.push({ label: "Kd", value: `${kdNum.toFixed(3)} cm³/g` });
-                if (resNum > 0) rows.push({ label: "Residual inicial", value: `${resNum.toFixed(2)} mg/dm³` });
+                if (Number.isFinite(kdNum)) tech.push({ label: "Kd", value: `${kdNum.toFixed(3)} cm³/g` });
+                if (resNum > 0) tech.push({ label: "Residual inicial", value: `${resNum.toFixed(2)} mg/dm³` });
+                const stillTxt = `${br(profilePct, 1)}% do ${s.symbol} que entrou (${brFlex(profileKg)} de ${brFlex(inputKg)} kg/ha) continua entre 0 e ${zmax.toFixed(0)} cm`;
                 return (
                   <article className="solute-balance-card" key={s.symbol}>
                     <div className="solute-balance-head">
                       <span className="metric-nutr-sym" style={{ background: bg, color: fg }}>{s.symbol}</span>
                       <div>
                         <div className="metric-nutr-name">{s.name}</div>
-                        <div className="metric-label">No perfil inteiro (ConcVol)</div>
-                        <div className="metric-sub">{`${profileKg.toFixed(1)} kg/ha ${inputTxt}`}</div>
+                        <div className="metric-label">Ainda no solo ao final</div>
+                        <div className="metric-sub">{stillTxt}</div>
                       </div>
                       <div className="solute-balance-headline">
-                        <div className="metric-value">{profilePct.toFixed(1)}%</div>
+                        <div className="metric-value">{br(profilePct, 1)}%</div>
                       </div>
                     </div>
                     <dl className="solute-balance-grid">
@@ -315,6 +338,17 @@ export default function Results(props: Props) {
                         </div>
                       ))}
                     </dl>
+                    <details className="advanced-block">
+                      <summary>Detalhes técnicos</summary>
+                      <dl className="solute-balance-grid">
+                        {tech.map((row) => (
+                          <div key={row.label}>
+                            <dt>{row.label}</dt>
+                            <dd>{row.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </details>
                   </article>
                 );
               })}

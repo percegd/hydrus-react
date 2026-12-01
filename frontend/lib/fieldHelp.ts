@@ -39,8 +39,8 @@ export const FIELD_HELP: Record<string, HelpText> = {
   "vg_l": {
     title: "l — Tortuosidade",
     unit: "[-]",
-    what: "Expoente de tortuosidade de Mualem na condutividade não saturada.",
-    simulation: "Os solos da lista usam 0,5. l menor reduz K fora da saturação e atrasa a drenagem.",
+    what: "Expoente de tortuosidade de Mualem na condutividade não saturada. Altera fortemente a evaporação.",
+    simulation: "Os solos da lista usam 0,5. l menor reduz K fora da saturação, atrasa a drenagem e muda a evaporação do solo.",
   },
   "bulk_density": {
     title: "ρb — Densidade do solo",
@@ -63,8 +63,8 @@ export const FIELD_HELP: Record<string, HelpText> = {
   "obs_depths": {
     title: "Nós de observação",
     unit: "[cm]",
-    what: "Profundidades onde o modelo registra a umidade e a concentração ao longo do tempo (as curvas θ(t) e C(t)).",
-    simulation: "Viram as séries temporais dos gráficos; sem nó na zona da raiz, não há como ver quando o nutriente passa por ela.",
+    what: "Profundidades onde os gráficos registram a umidade e a concentração ao longo do tempo (as curvas θ(t) e C(t)).",
+    simulation: "Só mudam os gráficos. Sem nó na zona da raiz, não há como ver quando o nutriente passa por ela.",
   },
   "crop_name": {
     title: "Cultura agrícola",
@@ -225,8 +225,8 @@ export const FIELD_HELP: Record<string, HelpText> = {
   "print_days": {
     title: "Dias de leitura",
     unit: "[dias]",
-    what: "Dias em que o perfil completo é fotografado (snapshots da evolução).",
-    simulation: "Viram as curvas da evolução temporal; precisam cobrir antes e depois da aplicação para contar a história toda.",
+    what: "Dias em que os gráficos fotografam o perfil. Não entra no cálculo do balanço.",
+    simulation: "Vazio usa 25, 50, 75 e 100% da duração. Não é obrigatório.",
   },
   "window_start": {
     title: "Início da janela de análise",
@@ -271,10 +271,10 @@ export const FIELD_HELP: Record<string, HelpText> = {
     simulation: "Vira tau no dia 0 (DAP); o schedule FAO-56 parte desse estádio (Kcb, raiz e fração acumulada). DAP > ciclo é barrado (anuais; com repetir o ciclo permite qualquer ≥ 0).",
   },
   "after_harvest": {
-    title: "Após a colheita",
+    title: "Solo nu após a colheita",
     unit: "",
-    what: "Solo nu ou repetir o ciclo quando a cultura colhe dentro da simulação.",
-    simulation: "Repetir o ciclo equivale a tRPeriod no HYDRUS-1D (tau mod L, raiz reinicia, fração acumula ciclos); cana (soca) repete por padrão.",
+    what: "Depois da colheita, a superfície volta a solo nu: evaporação igual à ET0 e transpiração zero.",
+    simulation: "Só entra no cálculo com o Kc dual ligado. Com o Kc dual desligado, a transpiração segue Kc·ET0 o tempo todo.",
   },
   "root_growth_model": {
     title: "Crescimento da raiz",
@@ -340,7 +340,7 @@ export const FIELD_HELP: Record<string, HelpText> = {
     title: "Espaçamento da malha, Δz",
     unit: "[cm]",
     what: "Distância vertical entre os pontos de cálculo. A coluna é dividida em pontos de cálculo a cada Δz.",
-    simulation: "Quanto menor o Δz, maior a precisão e maior o tempo de cálculo.",
+    simulation: "Quanto menor o Δz, maior a precisão e maior o tempo de cálculo. A coluna de areia da validação usa 0,7 cm.",
   },
   "time_unit": {
     title: "Unidade de tempo",
@@ -349,10 +349,16 @@ export const FIELD_HELP: Record<string, HelpText> = {
     simulation: "Gráficos e a tabela de balanço mostram o eixo nessa unidade.",
   },
   "inlet_conc": {
-    title: "Concentração na água de entrada",
+    title: "Concentração na água de entrada (substitui a dose)",
     unit: "[mg/L ou mmol/L]",
-    what: "Condição de Cauchy: a água que entra carrega essa concentração. mmol/L = (mg/L) / massa molar.",
-    simulation: "10 mg/L de K ÷ 39,0983 g/mol = 0,2557 mmol/L = 0,0002557 mmol/cm³. kg/ha = mg/L × lâmina (mm) × 0,01.",
+    what: "Se preenchida, substitui a dose do fertilizante para todos os nutrientes. A água que entra carrega essa concentração.",
+    simulation: "mmol/L usa a massa molar de cada nutriente (N 14,007; P 30,974; K 39,098; S 32,065; Ca 40,078; Mg 24,305 g/mol). Outro soluto em mmol/L pede a massa molar.",
+  },
+  "molar_mass": {
+    title: "Massa molar do outro soluto",
+    unit: "[g/mol]",
+    what: "Converte mmol/L em mg/L só para o soluto que não é N, P, K, S, Ca ou Mg.",
+    simulation: "Os nutrientes da lista usam a massa molar conhecida de cada um. Este campo não os substitui.",
   },
   "crop_preview": {
     title: "Prévia da cultura no dia 1",

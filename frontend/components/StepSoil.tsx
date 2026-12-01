@@ -55,8 +55,6 @@ type Props = {
   setCropAgeDap: (v: string) => void;
   plantingDay: string;
   setPlantingDay: (v: string) => void;
-  afterHarvest: string;
-  setAfterHarvest: (v: string) => void;
   rootGrowth: string;
   setRootGrowth: (v: string) => void;
   measuredRoot: string;
@@ -167,8 +165,6 @@ export default function StepSoil({
   setCropAgeDap,
   plantingDay,
   setPlantingDay,
-  afterHarvest,
-  setAfterHarvest,
   rootGrowth,
   setRootGrowth,
   measuredRoot,
@@ -195,6 +191,7 @@ export default function StepSoil({
 }: Props) {
   const comCultura = cropMode === "com";
   const canAdultPerennial = crops.some((c) => c.key === crop && c.adult_perennial === true);
+  const calendarOn = useDualKc || growingRoot || uptakeCap;
   const [cropModalOpen, setCropModalOpen] = useState(false);
   useEffect(() => {
     if (!cropModalOpen) return;
@@ -279,11 +276,6 @@ export default function StepSoil({
           <input value={bulk} onChange={(e) => setBulk(e.target.value)} inputMode="decimal" type="number" step="any" />
         </Field>
       </div>
-      <div className="form-row">
-        <Field label="l - Tortuosidade [-]" helpKey="vg_l">
-          <input value={vgL} onChange={(e) => setVgL(e.target.value)} inputMode="decimal" type="number" step="any" />
-        </Field>
-      </div>
       {soilIssues.length > 0 && (
         <ul className="error-text soil-issue-list">
           {soilIssues.map((msg) => <li key={msg}>{msg}</li>)}
@@ -305,15 +297,20 @@ export default function StepSoil({
           />
         </Field>
       </div>
-
-      <div style={{ margin: "18px 0 10px 0" }}>
-        <span className="step-section-title-inline">Malha numérica</span>
-      </div>
-      <div className="form-row">
-        <Field label="Espaçamento da malha, Δz (cm)" helpKey="dz_cm">
-          <input value={dzCm} onChange={(e) => setDzCm(e.target.value)} inputMode="decimal" type="number" min={0.05} step="any" />
-        </Field>
-      </div>
+      <details className="advanced-block">
+        <summary>Avançado</summary>
+        <div className="form-row">
+          <Field label="l - Tortuosidade [-]" helpKey="vg_l">
+            <input value={vgL} onChange={(e) => setVgL(e.target.value)} inputMode="decimal" type="number" step="any" />
+          </Field>
+        </div>
+        <p className="ext-warn">A tortuosidade altera fortemente a evaporação.</p>
+        <div className="form-row">
+          <Field label="Espaçamento da malha, Δz (cm)" helpKey="dz_cm">
+            <input value={dzCm} onChange={(e) => setDzCm(e.target.value)} inputMode="decimal" type="number" min={0.05} step="any" />
+          </Field>
+        </div>
+      </details>
 
       <div className="step-section-title" style={{ marginTop: 28 }}>Cultura (Transpiração e Absorção Radicular)</div>
       <div className="choice-cards" role="radiogroup" aria-label="Modo de cultura">
@@ -378,140 +375,118 @@ export default function StepSoil({
               />
             </Field>
           </div>
-          <div className="form-row">
-            <Field label="Anaerobiose (encharcado) [cm c.a.]" helpKey="fed_h1">
-              <input
-                value={cropH1}
-                onChange={(e) => setCropH1(e.target.value)}
-                inputMode="decimal"
-                type="number"
-                step="any"
-              />
-            </Field>
-            <Field label="Aeração ótima [cm c.a.]" helpKey="fed_h2">
-              <input
-                value={cropH2}
-                onChange={(e) => setCropH2(e.target.value)}
-                inputMode="decimal"
-                type="number"
-                step="any"
-              />
-            </Field>
-          </div>
-          <div className="form-row">
-            <Field label="Início do estresse hídrico [cm c.a.]" helpKey="fed_h3">
-              <input
-                value={cropH3}
-                onChange={(e) => setCropH3(e.target.value)}
-                inputMode="decimal"
-                type="number"
-                step="any"
-              />
-            </Field>
-            <Field label="Murcha permanente [cm c.a.]" helpKey="fed_h4">
-              <input
-                value={cropH4}
-                onChange={(e) => setCropH4(e.target.value)}
-                inputMode="decimal"
-                type="number"
-                step="any"
-              />
-            </Field>
-          </div>
-
-          <div style={{ marginTop: 18 }}>
-            <span className="step-section-title-inline">Situação da cultura no início da simulação</span>
-            <div className="choice-cards" role="radiogroup" aria-label="Situação inicial">
-              {(["planting", "established", "perennial"] as const).filter((m) => m !== "perennial" || canAdultPerennial).map((m) => {
-                const label = m === "planting" ? "Plantio durante a simulação" : m === "established" ? "Cultura já estabelecida" : "Perene adulta";
-                return (
-                  <label key={m} className={`choice-card${cropStartMode === m ? " selected" : ""}`}>
-                    <input type="radio" name="crop-start-mode" value={m} checked={cropStartMode === m} onChange={() => setCropStartMode(m)} />
-                    {label}
-                  </label>
-                );
-              })}
-            </div>
-            {!canAdultPerennial && <p className="field-hint" style={{ margin: "8px 0 0" }}>Cultura anual: perene adulta não se aplica.</p>}
-            {cropStartMode === "planting" && (
-              <>
-                <div className="form-row" style={{ marginTop: 10 }}>
-                  <Field label="Dia do plantio" helpKey="crop_start_mode">
-                    <input value={plantingDay} onChange={(e) => setPlantingDay(e.target.value)} inputMode="numeric" type="number" min={1} placeholder={rainIsSeries ? "dia da série (vazio = dia da aplicação)" : "dia do ensaio (vazio = 1)"} />
-                  </Field>
-                </div>
-                <p className="field-hint">Solo nu antes do plantio.</p>
-              </>
-            )}
-            {cropStartMode === "established" && (
-              <div className="form-row" style={{ marginTop: 10 }}>
-                <Field label="Idade no início [dias após plantio/brotação]" helpKey="crop_age_dap">
-                  <input value={cropAgeDap} onChange={(e) => setCropAgeDap(e.target.value)} inputMode="decimal" type="number" min={0} placeholder="ex.: 50" />
-                </Field>
-              </div>
-            )}
-            {cropStartMode === "perennial" && (
-              <p className="field-hint">Perene adulta: Kcb constante e raiz fixa (HYDRUS-1D lRoot=.false.).</p>
-            )}
-            <div className="form-row" style={{ marginTop: 10 }}>
-              <Field label="Após a colheita" helpKey="after_harvest">
-                <select value={afterHarvest} onChange={(e) => setAfterHarvest(e.target.value)}>
-                  <option value="bare">Solo nu</option>
-                  <option value="repeat">Repetir o ciclo</option>
-                </select>
+          <details className="advanced-block">
+            <summary>Avançado</summary>
+            <div className="form-row">
+              <Field label="Anaerobiose (encharcado) [cm c.a.]" helpKey="fed_h1">
+                <input value={cropH1} onChange={(e) => setCropH1(e.target.value)} inputMode="decimal" type="number" step="any" />
+              </Field>
+              <Field label="Aeração ótima [cm c.a.]" helpKey="fed_h2">
+                <input value={cropH2} onChange={(e) => setCropH2(e.target.value)} inputMode="decimal" type="number" step="any" />
               </Field>
             </div>
-            {preview && <p className="field-hint" aria-live="polite">{preview}</p>}
-            <details style={{ marginTop: 10 }}>
-              <summary>Avançado</summary>
-              <div className="form-row" style={{ marginTop: 8 }}>
-                <Field label="Profundidade atual medida da raiz [cm]" helpKey="measured_root">
-                  <input value={measuredRoot} onChange={(e) => setMeasuredRoot(e.target.value)} inputMode="decimal" type="number" min={0} disabled={cropStartMode !== "established"} placeholder={cropStartMode !== "established" ? "só estabelecida" : "ex.: 30"} />
-                </Field>
-                <Field label="Crescimento da raiz" helpKey="root_growth_model">
-                  <select value={rootGrowth} onChange={(e) => setRootGrowth(e.target.value)}>
-                    <option value="linear">Linear (FAO-56)</option>
-                    <option value="logistic">Logístico Verhulst-Pearl (HYDRUS-1D)</option>
-                  </select>
-                </Field>
+            <div className="form-row">
+              <Field label="Início do estresse hídrico [cm c.a.]" helpKey="fed_h3">
+                <input value={cropH3} onChange={(e) => setCropH3(e.target.value)} inputMode="decimal" type="number" step="any" />
+              </Field>
+              <Field label="Murcha permanente [cm c.a.]" helpKey="fed_h4">
+                <input value={cropH4} onChange={(e) => setCropH4(e.target.value)} inputMode="decimal" type="number" step="any" />
+              </Field>
+            </div>
+            <p className="ext-warn">O HYDRUS-1D original não possui essa configuração; ativá-la altera os resultados.</p>
+            <label className="custom-toggle-chk">
+              <input type="checkbox" className="switch" checked={useDualKc} onChange={(e) => setUseDualKc(e.target.checked)} />
+              Kc dual FAO-56 (separa evaporação e transpiração)
+            </label>
+            <label className="custom-toggle-chk">
+              <input type="checkbox" className="switch" checked={growingRoot} onChange={(e) => setGrowingRoot(e.target.checked)} />
+              Raiz crescente ao longo do ciclo
+            </label>
+            <label className="custom-toggle-chk">
+              <input type="checkbox" className="switch" checked={uptakeCap} onChange={(e) => setUptakeCap(e.target.checked)} />
+              Limitar absorção à demanda da cultura
+            </label>
+            {useDualKc && (
+              <div className="custom-toggle-chk">
+                <label>
+                  <input type="checkbox" className="switch" checked={bareAfterHarvest} onChange={(e) => setBareAfterHarvest(e.target.checked)} />
+                  Solo nu após a colheita
+                </label>
+                <HelpIcon helpKey="after_harvest" />
               </div>
-              <div className="form-row">
-                {["Lini", "Ldev", "Lmid", "Lfim"].map((lbl, i) => (
-                  <Field key={lbl} label={`${lbl} [dias]`} helpKey="stage_lengths">
-                    <input value={stageLengths[i] || ""} onChange={(e) => { const v = [...stageLengths]; v[i] = e.target.value; setStageLengths(v); }} inputMode="decimal" type="number" min={0} placeholder="banco" />
-                  </Field>
-                ))}
-              </div>
-              <div className="form-row">
-                <Field label="Kcb ini" helpKey="kcb_values">
-                  <input value={kcbIni} onChange={(e) => setKcbIni(e.target.value)} inputMode="decimal" type="number" step="any" placeholder="banco" />
-                </Field>
-                <Field label="Kcb méd" helpKey="kcb_values">
-                  <input value={kcbMid} onChange={(e) => setKcbMid(e.target.value)} inputMode="decimal" type="number" step="any" placeholder="banco" />
-                </Field>
-                <Field label="Kcb fim" helpKey="kcb_values">
-                  <input value={kcbEnd} onChange={(e) => setKcbEnd(e.target.value)} inputMode="decimal" type="number" step="any" placeholder="banco" />
-                </Field>
-              </div>
-              <p className="ext-warn">O HYDRUS-1D original não possui essa configuração; ativá-la altera os resultados.</p>
-              <label className="custom-toggle-chk">
-                <input type="checkbox" className="switch" checked={useDualKc} onChange={(e) => setUseDualKc(e.target.checked)} />
-                Kc dual FAO-56 (separa evaporação e transpiração)
-              </label>
-              <label className="custom-toggle-chk">
-                <input type="checkbox" className="switch" checked={growingRoot} onChange={(e) => setGrowingRoot(e.target.checked)} />
-                Raiz crescente ao longo do ciclo
-              </label>
-              <label className="custom-toggle-chk">
-                <input type="checkbox" className="switch" checked={bareAfterHarvest} onChange={(e) => setBareAfterHarvest(e.target.checked)} />
-                Solo nu após a colheita
-              </label>
-              <label className="custom-toggle-chk">
-                <input type="checkbox" className="switch" checked={uptakeCap} onChange={(e) => setUptakeCap(e.target.checked)} />
-                Limitar absorção à demanda da cultura
-              </label>
-            </details>
-          </div>
+            )}
+            {calendarOn && (
+              <>
+                <span className="step-section-title-inline">Situação da cultura no início da simulação</span>
+                <div className="choice-cards" role="radiogroup" aria-label="Situação inicial">
+                  {(["planting", "established", "perennial"] as const).filter((m) => m !== "perennial" || canAdultPerennial).map((m) => {
+                    const label = m === "planting" ? "Plantio durante a simulação" : m === "established" ? "Cultura já estabelecida" : "Perene adulta";
+                    return (
+                      <label key={m} className={`choice-card${cropStartMode === m ? " selected" : ""}`}>
+                        <input type="radio" name="crop-start-mode" value={m} checked={cropStartMode === m} onChange={() => setCropStartMode(m)} />
+                        {label}
+                      </label>
+                    );
+                  })}
+                </div>
+                {!canAdultPerennial && <p className="field-hint" style={{ margin: "8px 0 0" }}>Cultura anual: perene adulta não se aplica.</p>}
+                {cropStartMode === "planting" && (
+                  <>
+                    <div className="form-row" style={{ marginTop: 10 }}>
+                      <Field label="Dia do plantio" helpKey="crop_start_mode">
+                        <input value={plantingDay} onChange={(e) => setPlantingDay(e.target.value)} inputMode="numeric" type="number" min={1} placeholder={rainIsSeries ? "dia da série (vazio = dia da aplicação)" : "dia do ensaio (vazio = 1)"} />
+                      </Field>
+                    </div>
+                    {useDualKc && <p className="field-hint">Solo nu antes do plantio.</p>}
+                  </>
+                )}
+                {cropStartMode === "established" && (
+                  <div className="form-row" style={{ marginTop: 10 }}>
+                    <Field label="Idade no início [dias após plantio/brotação]" helpKey="crop_age_dap">
+                      <input value={cropAgeDap} onChange={(e) => setCropAgeDap(e.target.value)} inputMode="decimal" type="number" min={0} placeholder="ex.: 50" />
+                    </Field>
+                  </div>
+                )}
+                {cropStartMode === "perennial" && (
+                  <p className="field-hint">Perene adulta: Kcb constante e raiz fixa.</p>
+                )}
+                <div className="form-row">
+                  {["Lini", "Ldev", "Lmid", "Lfim"].map((lbl, i) => (
+                    <Field key={lbl} label={`${lbl} [dias]`} helpKey="stage_lengths">
+                      <input value={stageLengths[i] || ""} onChange={(e) => { const v = [...stageLengths]; v[i] = e.target.value; setStageLengths(v); }} inputMode="decimal" type="number" min={0} placeholder="banco" />
+                    </Field>
+                  ))}
+                </div>
+                {useDualKc && (
+                  <div className="form-row">
+                    <Field label="Kcb ini" helpKey="kcb_values">
+                      <input value={kcbIni} onChange={(e) => setKcbIni(e.target.value)} inputMode="decimal" type="number" step="any" placeholder="banco" />
+                    </Field>
+                    <Field label="Kcb méd" helpKey="kcb_values">
+                      <input value={kcbMid} onChange={(e) => setKcbMid(e.target.value)} inputMode="decimal" type="number" step="any" placeholder="banco" />
+                    </Field>
+                    <Field label="Kcb fim" helpKey="kcb_values">
+                      <input value={kcbEnd} onChange={(e) => setKcbEnd(e.target.value)} inputMode="decimal" type="number" step="any" placeholder="banco" />
+                    </Field>
+                  </div>
+                )}
+                {growingRoot && (
+                  <div className="form-row">
+                    <Field label="Profundidade atual medida da raiz [cm]" helpKey="measured_root">
+                      <input value={measuredRoot} onChange={(e) => setMeasuredRoot(e.target.value)} inputMode="decimal" type="number" min={0} disabled={cropStartMode !== "established"} placeholder={cropStartMode !== "established" ? "só estabelecida" : "ex.: 30"} />
+                    </Field>
+                    <Field label="Crescimento da raiz" helpKey="root_growth_model">
+                      <select value={rootGrowth} onChange={(e) => setRootGrowth(e.target.value)}>
+                        <option value="linear">Linear (FAO-56)</option>
+                        <option value="logistic">Logístico Verhulst-Pearl (HYDRUS-1D)</option>
+                      </select>
+                    </Field>
+                  </div>
+                )}
+                {preview && <p className="field-hint" aria-live="polite">{preview}</p>}
+              </>
+            )}
+          </details>
         </div>
       )}
 
