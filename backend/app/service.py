@@ -2524,7 +2524,7 @@ def _seasonal_solute_report(req: SimulateRequest, results, soil, crop, root_dept
                          if _res > 0.005 else f"dose {float(n['dose_kg_ha']):.1f} kg/ha")
             _line = (f"* **{n['symbol']}** — {_dose_txt} | Kd {float(n['kd']):.4f} cm³/g | "
                     f"retido {_rt:.1f}% ({_kgf(_dd, 'retained_kg_ha', _inp * _rt / 100.0):.1f} kg/ha) | "
-                    f"abaixo no perfil {_bw:.1f}% | fundo {_bt:.1f}%")
+                    f"abaixo no perfil {_bw:.1f}% | Lixiviado {_bt:.1f}%")
             if _up > 0.05:
                 _cap_txt = ""
                 if bool(_dd.get('uptake_capped')):

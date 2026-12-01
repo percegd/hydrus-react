@@ -85,9 +85,11 @@ function LeafIcon() {
   );
 }
 
-function fmtPeak(v: number | null | undefined): string {
-  if (v === null || v === undefined || (typeof v === "number" && Number.isNaN(v))) return "indefinido";
-  return `${v.toFixed(1)} cm`;
+function fmtDepthCm(v: number | null | undefined): string {
+  if (v === null || v === undefined || (typeof v === "number" && Number.isNaN(v))) return "indefinida";
+  const rounded = Math.round(v * 10) / 10;
+  if (Number.isInteger(rounded)) return `${rounded} cm`;
+  return `${rounded.toFixed(1).replace(".", ",")} cm`;
 }
 
 function br(n: number, digits: number): string {
@@ -141,6 +143,103 @@ export default function Results(props: Props) {
     if (z && z.length > 0) return Math.max(...z);
     return rootDepth;
   }, [result, rootDepth]);
+
+  /* Destino da massa que entrou (dose + residual), em kg/ha e % da entrada.
+     O erro de fechamento não aparece aqui: só vira aviso se |Δ| > 1%. */
+  const soluteViews = useMemo(() => {
+    if (!result?.solutes?.length) return [];
+    const depthCm = Math.round(zmax);
+    return result.solutes.map((s) => {
+      const [bg, fg] = ACCENTS[s.symbol] ?? ["#f1f5f9", "#334155"];
+      const dose = s.dose_kg_ha;
+      const meta = soluteMeta?.[s.symbol];
+      const kdNum = meta?.kd != null && meta.kd !== "" ? parseFloat(String(meta.kd).replace(",", ".")) : NaN;
+      const resNum = meta?.residual != null && meta.residual !== "" ? parseFloat(String(meta.residual).replace(",", ".")) : 0;
+      const kgOf = (v: number | null | undefined, pct: number) =>
+        v !== null && v !== undefined && Number.isFinite(v) ? v : (dose * pct) / 100;
+      const retainedKg = kgOf(s.retained_kg_ha, s.retained_root_pct);
+      const belowKg = kgOf(s.below_kg_ha, s.below_profile_pct);
+      const bottomKg = kgOf(s.bottom_kg_ha, s.bottom_pct);
+      const uptKg = kgOf(s.uptaken_kg_ha, s.uptaken_pct);
+      const capKg = kgOf(s.capsule_kg_ha, s.capsule_pct ?? 0);
+      const resKg = s.residual_kg_ha ?? 0;
+      const tableDose = s.dose_input_kg_ha ?? dose;
+      const inputKg = s.input_kg_ha ?? (tableDose + resKg);
+      const profilePct = s.profile_pct ?? (s.retained_root_pct + s.below_profile_pct);
+      const profileKg = s.profile_kg_ha ?? (retainedKg + belowKg);
+      const amount = (kg: number, pct: number) => `${brFlex(kg)} kg/ha · ${br(pct, 1)}%`;
+      const verb = resKg > 0.005 ? "que entraram" : s.is_fertigation ? "injetados" : "aplicados";
+      const clauses = [
+        `${brFlex(profileKg)} ficaram no solo`,
+        `${brFlex(bottomKg)} foram lixiviados`,
+      ];
+      if (hasCrop && s.uptaken_pct > 0.05) clauses.push(`${brFlex(uptKg)} foram absorvidos`);
+      if ((s.capsule_pct ?? 0) > 0.05) clauses.push(`${brFlex(capKg)} continuam no grânulo`);
+      const joined = clauses.length === 2
+        ? `${clauses[0]}, ${clauses[1]}`
+        : `${clauses.slice(0, -1).join(", ")} e ${clauses[clauses.length - 1]}`;
+      const rows: { key: string; label: string; value: string; color: string }[] = [
+        {
+          key: "in",
+          label: "Aplicado/entrou",
+          value: resKg > 0.005
+            ? `${brFlex(inputKg)} kg/ha (${brFlex(tableDose)} aplicados + ${brFlex(resKg)} residual) · ${br(100, 1)}%`
+            : `${brFlex(inputKg)} kg/ha · ${br(100, 1)}%`,
+          color: "transparent",
+        },
+        { key: "soil", label: `Ficou no solo (0–${depthCm} cm)`, value: amount(profileKg, profilePct), color: fg },
+        { key: "leach", label: `Lixiviado (abaixo de ${depthCm} cm)`, value: amount(bottomKg, s.bottom_pct), color: "#c2410c" },
+      ];
+      const bar: { key: string; pct: number; color: string }[] = [
+        { key: "soil", pct: profilePct, color: fg },
+        { key: "leach", pct: s.bottom_pct, color: "#c2410c" },
+      ];
+      if (hasCrop) {
+        const capNote = s.uptake_capped ? " (teto da demanda)" : "";
+        rows.push({
+          key: "up",
+          label: `Absorvido pela planta${capNote}`,
+          value: amount(uptKg, s.uptaken_pct),
+          color: "#047857",
+        });
+        bar.push({ key: "up", pct: s.uptaken_pct, color: "#047857" });
+      }
+      if ((s.capsule_pct ?? 0) > 0.05) {
+        rows.push({
+          key: "cap",
+          label: "Ainda no grânulo (não liberado)",
+          value: amount(capKg, s.capsule_pct ?? 0),
+          color: "#64748b",
+        });
+        bar.push({ key: "cap", pct: s.capsule_pct ?? 0, color: "#64748b" });
+      }
+      const massGap = Math.abs(s.mass_closure_pct ?? 0);
+      const tech: string[] = [];
+      if (Number.isFinite(kdNum)) tech.push(`Kd ${br(kdNum, 3)} cm³/g`);
+      if (resNum > 0) tech.push(`residual inicial ${br(resNum, 2)} mg/dm³`);
+      if (s.fertigation_c0_mg_l != null && s.fertigation_c0_mg_l > 0) {
+        const cMg = s.fertigation_c0_mg_l;
+        const M = molarOf(s.symbol, result.molar_mass_g_mol);
+        const showMmol = result.conc_unit === "mmol_l" && M > 0;
+        const c0 = showMmol ? `${br(cMg, 3)} mg/L · ${br(cMg / M, 4)} mmol/L` : `${br(cMg, 1)} mg/L`;
+        tech.push(`${s.is_fertigation ? "C₀ calculado" : "C₀ na água de entrada"} ${c0}`);
+      }
+      return {
+        symbol: s.symbol,
+        name: s.name,
+        bg,
+        fg,
+        headline: `De ${brFlex(inputKg)} kg/ha de ${s.symbol} ${verb}: ${joined}.`,
+        rows,
+        bar: bar.filter((seg) => seg.pct > 0.05),
+        peak: `Profundidade de maior concentração ao final: ${fmtDepthCm(s.peak_depth_cm)}`,
+        massWarn: massGap > 1
+          ? `Balanço de massa: diferença de ${br(massGap, 2)}% (acima de 1%).`
+          : null,
+        techLine: tech.join(" · "),
+      };
+    });
+  }, [result, soluteMeta, hasCrop, zmax]);
 
   const done = jobState === "done";
   const wb = result?.water_balance ?? null;
@@ -231,15 +330,6 @@ export default function Results(props: Props) {
               <div className="metric-label">{drainageLabel}</div>
             </div>
           </div>
-          {wb && wb.balance_error_pct != null && (
-            <details className="advanced-block">
-              <summary>Detalhes técnicos</summary>
-              <p className="hint-text">
-                Precisão do cálculo: {br(wb.balance_error_pct, 2)}%{wb.balance_error_pct < 1 ? " (bom, abaixo de 1%)" : ""}.
-                {wb.balance_error_mm != null ? ` Resíduo ${wb.balance_error_mm >= 0 ? "+" : ""}${br(wb.balance_error_mm, 2)} mm.` : ""}
-              </p>
-            </details>
-          )}
           {result.level_rows && result.level_rows.length > 0 && (result.time_unit !== "days" || result.top_bc !== "atmospheric") && (
             <div className="climate-table-wrap" style={{ marginTop: 16 }}>
               <table className="climate-table">
@@ -267,92 +357,52 @@ export default function Results(props: Props) {
               <p className="hint-text">Fluxo negativo = para baixo. Volume com meia célula nas extremidades.</p>
             </div>
           )}
-          {result.solutes.length > 0 && (
+          {soluteViews.length > 0 && (
             <div className="solute-balance-list">
-              {result.solutes.map((s) => {
-                const [bg, fg] = ACCENTS[s.symbol] ?? ["#f1f5f9", "#334155"];
-                const dose = s.dose_kg_ha;
-                const meta = soluteMeta?.[s.symbol];
-                const kdNum = meta?.kd != null && meta.kd !== "" ? parseFloat(String(meta.kd).replace(",", ".")) : NaN;
-                const resNum = meta?.residual != null && meta.residual !== "" ? parseFloat(String(meta.residual).replace(",", ".")) : 0;
-                // kg/ha vindos do backend (sobre dose+residual); fallback pct×dose.
-                const kgOf = (v: number | null | undefined, pct: number) =>
-                  v !== null && v !== undefined && Number.isFinite(v) ? v : (dose * pct) / 100;
-                const retainedKg = kgOf(s.retained_kg_ha, s.retained_root_pct);
-                const belowKg = kgOf(s.below_kg_ha, s.below_profile_pct);
-                const bottomKg = kgOf(s.bottom_kg_ha, s.bottom_pct);
-                const uptKg = kgOf(s.uptaken_kg_ha, s.uptaken_pct);
-                const capKg = kgOf(s.capsule_kg_ha, s.capsule_pct ?? 0);
-                const inputKg = s.input_kg_ha ?? ((s.dose_input_kg_ha ?? dose) + (s.residual_kg_ha ?? 0));
-                const pctKg = (pct: number, kg: number) => `${pct.toFixed(1)}% · ${kg.toFixed(1)} kg/ha`;
-                const profilePct = s.profile_pct ?? (s.retained_root_pct + s.below_profile_pct);
-                const profileKg = s.profile_kg_ha ?? (retainedKg + belowKg);
-                const rows: { label: string; value: string }[] = [];
-                const tech: { label: string; value: string }[] = [];
-                if (hasCrop) {
-                  rows.push({ label: `Zona radicular (0–${rootDepth.toFixed(0)} cm)`, value: pctKg(s.retained_root_pct, retainedKg) });
-                  rows.push({ label: "Abaixo da raiz, no perfil", value: pctKg(s.below_profile_pct, belowKg) });
-                }
-                rows.push({ label: `Lixiviado (${zmax.toFixed(0)} cm)`, value: pctKg(s.bottom_pct, bottomKg) });
-                if (hasCrop) {
-                  const capNote = s.uptake_capped ? " (teto da demanda)" : "";
-                  const capKgNote = s.uptake_capped && s.uptake_cap_kg_ha != null ? ` · teto ${Number(s.uptake_cap_kg_ha).toFixed(1)} kg/ha` : "";
-                  rows.push({ label: `Absorvido pela cultura${capNote}${capKgNote}`, value: pctKg(s.uptaken_pct, uptKg) });
-                }
-                if ((s.capsule_pct ?? 0) > 0.05) {
-                  rows.push({ label: "Ainda no grânulo (não liberado)", value: pctKg(s.capsule_pct ?? 0, capKg) });
-                }
-                rows.push({ label: "Pico no perfil", value: fmtPeak(s.peak_depth_cm) });
-                const closure = s.mass_closure_pct ?? 0;
-                tech.push({ label: "Erro de massa", value: `${closure >= 0 ? "+" : ""}${br(closure, 2)}%` });
-                if (s.fertigation_c0_mg_l != null && s.fertigation_c0_mg_l > 0) {
-                  const cMg = s.fertigation_c0_mg_l;
-                  const M = molarOf(s.symbol, result.molar_mass_g_mol);
-                  const showMmol = result.conc_unit === "mmol_l" && M > 0;
-                  tech.push({
-                    label: s.is_fertigation ? "C₀ calculado (= dose ÷ lâmina na injeção)" : "C₀ na água de entrada",
-                    value: showMmol ? `${br(cMg, 3)} mg/L · ${br(cMg / M, 4)} mmol/L` : `${br(cMg, 1)} mg/L`,
-                  });
-                }
-                if (Number.isFinite(kdNum)) tech.push({ label: "Kd", value: `${kdNum.toFixed(3)} cm³/g` });
-                if (resNum > 0) tech.push({ label: "Residual inicial", value: `${resNum.toFixed(2)} mg/dm³` });
-                const stillTxt = `${br(profilePct, 1)}% do ${s.symbol} que entrou (${brFlex(profileKg)} de ${brFlex(inputKg)} kg/ha) continua entre 0 e ${zmax.toFixed(0)} cm`;
-                return (
-                  <article className="solute-balance-card" key={s.symbol}>
-                    <div className="solute-balance-head">
-                      <span className="metric-nutr-sym" style={{ background: bg, color: fg }}>{s.symbol}</span>
-                      <div>
-                        <div className="metric-nutr-name">{s.name}</div>
-                        <div className="metric-label">Ainda no solo ao final</div>
-                        <div className="metric-sub">{stillTxt}</div>
-                      </div>
-                      <div className="solute-balance-headline">
-                        <div className="metric-value">{br(profilePct, 1)}%</div>
-                      </div>
-                    </div>
-                    <dl className="solute-balance-grid">
-                      {rows.map((row) => (
-                        <div key={row.label}>
-                          <dt>{row.label}</dt>
-                          <dd>{row.value}</dd>
-                        </div>
+              {soluteViews.map((v) => (
+                <article className="solute-balance-card" key={v.symbol}>
+                  {v.massWarn && <p className="ext-warn">{v.massWarn}</p>}
+                  <div className="solute-balance-head">
+                    <span className="metric-nutr-sym" style={{ background: v.bg, color: v.fg }}>{v.symbol}</span>
+                    <div className="metric-nutr-name">{v.name}</div>
+                  </div>
+                  <p className="solute-fate-line">{v.headline}</p>
+                  {v.bar.length > 0 && (
+                    <div className="solute-fate-bar" aria-hidden="true">
+                      {v.bar.map((seg) => (
+                        <span key={seg.key} style={{ flexGrow: seg.pct, background: seg.color }} />
                       ))}
-                    </dl>
-                    <details className="advanced-block">
-                      <summary>Detalhes técnicos</summary>
-                      <dl className="solute-balance-grid">
-                        {tech.map((row) => (
-                          <div key={row.label}>
-                            <dt>{row.label}</dt>
-                            <dd>{row.value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </details>
-                  </article>
-                );
-              })}
+                    </div>
+                  )}
+                  <dl className="solute-balance-grid">
+                    {v.rows.map((row) => (
+                      <div key={row.key}>
+                        <dt>
+                          <span className="fate-dot" style={{ background: row.color }} aria-hidden="true" />
+                          {row.label}
+                        </dt>
+                        <dd>{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="solute-peak">{v.peak}</p>
+                </article>
+              ))}
             </div>
+          )}
+          {(Boolean(wb && wb.balance_error_pct != null) || soluteViews.some((v) => v.techLine)) && (
+            <details className="advanced-block">
+              <summary>Detalhes técnicos</summary>
+              {wb && wb.balance_error_pct != null && (
+                <p className="hint-text">
+                  Precisão do cálculo: {br(wb.balance_error_pct, 2)}%{wb.balance_error_pct < 1 ? " (bom, abaixo de 1%)" : ""}.
+                  {wb.balance_error_mm != null ? ` Resíduo ${wb.balance_error_mm >= 0 ? "+" : ""}${br(wb.balance_error_mm, 2)} mm.` : ""}
+                </p>
+              )}
+              {soluteViews.filter((v) => v.techLine).map((v) => (
+                <p className="hint-text" key={v.symbol}>{v.name} ({v.symbol}): {v.techLine}</p>
+              ))}
+            </details>
           )}
 
           {perfilSrc && (
