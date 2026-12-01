@@ -3,7 +3,7 @@
 const FEATURES = [
   "Richards + Advecção-Dispersão",
   "Cultura e evapotranspiração",
-  "Lâmina de chuva ou série diária (upload)",
+  "Séries climáticas de polos (NASA POWER), upload ou lâmina única",
   "Balanço de massa e perfis por camada",
 ];
 

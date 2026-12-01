@@ -28,7 +28,7 @@ import { formatCatalog, soilHydraulicIssues, valueDiffers } from "../lib/soilFor
 const STEP_TITLES = [
   { title: "Apresentação", sub: "Visão geral da plataforma de simulação." },
   { title: "Passo 1 de 3: Qual o solo e as propriedades do perfil?", sub: "" },
-  { title: "Passo 2 de 3: Água e solutos", sub: "" },
+  { title: "Passo 2 de 3: Quais nutrientes e como serão aplicados?", sub: "" },
   { title: "Passo 3 de 3: Qual o regime hídrico aplicado?", sub: "" },
   { title: "Resultados da Modelagem Física 1D", sub: "Balanço de água e nutrientes consolidado com base na Equação de Richards e Advecção-Dispersão." },
 ];

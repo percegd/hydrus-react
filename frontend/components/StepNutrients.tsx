@@ -436,22 +436,12 @@ export default function StepNutrients(props: Props) {
             )}
             {placement === "fertigation" && (
               <>
-                <div className="field fixed">
-                  <span className="field-label">
-                    <span className="field-label-row">
-                      C₀ calculado por nutriente
-                    </span>
-                  </span>
-                  <p className="hint-text" style={{ margin: "4px 0 0 0" }}>
-                    C₀ calculada por nutriente = dose ÷ lâmina no período de injeção.
-                  </p>
-                </div>
                 <Field label="Duração da Injeção [dias]" helpKey="fert_pulse">
                   <input value={pulse} onChange={(e) => setPulse(e.target.value)} inputMode="decimal" disabled={fertContinuous} />
                 </Field>
                 <div className="field fixed">
                   <span className="field-label">{"\u00A0"}</span>
-                  <label className="switch-row">
+                  <label className="switch-row" style={{ minHeight: 44 }}>
                     <input type="checkbox" className="switch" checked={fertContinuous} onChange={(e) => setFertContinuous(e.target.checked)} />
                     Injeção contínua (toda a duração)
                   </label>
@@ -459,6 +449,11 @@ export default function StepNutrients(props: Props) {
               </>
             )}
           </div>
+          {placement === "fertigation" && (
+            <div className="estimate-note" style={{ marginTop: 8 }}>
+              <b>C₀ calculado por nutriente:</b> dose ÷ lâmina de água no período de injeção.
+            </div>
+          )}
         </>
       )}
 

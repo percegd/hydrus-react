@@ -251,36 +251,36 @@ export default function StepSoil({
         </Field>
       </div>
 
-      <div style={{ margin: "18px 0 10px 0" }}>
-        <span className="step-section-title-inline">Propriedades Físico-Hídricas do Solo (van Genuchten - Mualem)</span>
-      </div>
-      <div className="form-row">
-        <Field label="θr - Umidade residual [cm³/cm³]" helpKey="theta_r">
-          <input value={thetaR} onChange={(e) => setThetaR(e.target.value)} inputMode="decimal" type="number" step="any" />
-        </Field>
-        <Field label="θs - Umidade de saturação [cm³/cm³]" helpKey="theta_s">
-          <input value={thetaS} onChange={(e) => setThetaS(e.target.value)} inputMode="decimal" type="number" step="any" />
-        </Field>
-        <Field label="α - Parâmetro de escala (entrada de ar) [1/cm]" helpKey="alpha">
-          <input value={vgAlpha} onChange={(e) => setVgAlpha(e.target.value)} inputMode="decimal" type="number" step="any" />
-        </Field>
-      </div>
-      <div className="form-row">
-        <Field label="n - Índice de poros [-]" helpKey="n">
-          <input value={vgN} onChange={(e) => setVgN(e.target.value)} inputMode="decimal" type="number" step="any" />
-        </Field>
-        <Field label="Ks - Condutividade saturada [cm/dia]" helpKey="ks">
-          <input value={ks} onChange={(e) => setKs(e.target.value)} inputMode="decimal" type="number" step="any" />
-        </Field>
-        <Field label="ρb - Densidade aparente [g/cm³]" helpKey="bulk_density">
-          <input value={bulk} onChange={(e) => setBulk(e.target.value)} inputMode="decimal" type="number" step="any" />
-        </Field>
-      </div>
-      {soilIssues.length > 0 && (
-        <ul className="error-text soil-issue-list">
-          {soilIssues.map((msg) => <li key={msg}>{msg}</li>)}
-        </ul>
-      )}
+      <details className="advanced-block" open={soilEdited || soilIssues.length > 0 || undefined}>
+        <summary>Propriedades físico-hídricas do solo (van Genuchten - Mualem){soilEdited ? " — editado" : ""}</summary>
+        <div className="form-row">
+          <Field label="θr - Umidade residual [cm³/cm³]" helpKey="theta_r">
+            <input value={thetaR} onChange={(e) => setThetaR(e.target.value)} inputMode="decimal" type="number" step="any" />
+          </Field>
+          <Field label="θs - Umidade de saturação [cm³/cm³]" helpKey="theta_s">
+            <input value={thetaS} onChange={(e) => setThetaS(e.target.value)} inputMode="decimal" type="number" step="any" />
+          </Field>
+          <Field label="α - Parâmetro de escala (entrada de ar) [1/cm]" helpKey="alpha">
+            <input value={vgAlpha} onChange={(e) => setVgAlpha(e.target.value)} inputMode="decimal" type="number" step="any" />
+          </Field>
+        </div>
+        <div className="form-row">
+          <Field label="n - Índice de poros [-]" helpKey="n">
+            <input value={vgN} onChange={(e) => setVgN(e.target.value)} inputMode="decimal" type="number" step="any" />
+          </Field>
+          <Field label="Ks - Condutividade saturada [cm/dia]" helpKey="ks">
+            <input value={ks} onChange={(e) => setKs(e.target.value)} inputMode="decimal" type="number" step="any" />
+          </Field>
+          <Field label="ρb - Densidade aparente [g/cm³]" helpKey="bulk_density">
+            <input value={bulk} onChange={(e) => setBulk(e.target.value)} inputMode="decimal" type="number" step="any" />
+          </Field>
+        </div>
+        {soilIssues.length > 0 && (
+          <ul className="error-text soil-issue-list">
+            {soilIssues.map((msg) => <li key={msg}>{msg}</li>)}
+          </ul>
+        )}
+      </details>
 
       <div style={{ margin: "26px 0 10px 0" }}>
         <span className="step-section-title-inline">Domínio do Perfil de Solo Simulado</span>
@@ -306,7 +306,7 @@ export default function StepSoil({
         </div>
         <p className="ext-warn">A tortuosidade altera fortemente a evaporação.</p>
         <div className="form-row">
-          <Field label="Espaçamento da malha, Δz (cm)" helpKey="dz_cm">
+          <Field label="Espaçamento da malha, Δz [cm]" helpKey="dz_cm">
             <input value={dzCm} onChange={(e) => setDzCm(e.target.value)} inputMode="decimal" type="number" min={0.05} step="any" />
           </Field>
         </div>
@@ -364,7 +364,7 @@ export default function StepSoil({
                 min={1}
               />
             </Field>
-            <Field label="Coeficiente de cultura (Kc)" helpKey="kc">
+            <Field label="Coeficiente de cultura (Kc) [-]" helpKey="kc">
               <input
                 value={cropKc}
                 onChange={(e) => setCropKc(e.target.value)}

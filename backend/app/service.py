@@ -104,12 +104,13 @@ def _is_fertigation(req: SimulateRequest) -> bool:
 def _effective_dose(req: SimulateRequest, results, symbol: str, table_dose: float) -> float:
     """Dose efetiva p/ exibição e kg/ha.
 
-    Em fertirrigação a massa realmente injetada é C₀ × água infiltrada
-    durante o pulso (o solver ignora a dose da tabela); os % do solver são
-    relativos a essa massa aplicada (nutrient_results[sym]["applied_kg_ha"]).
+    Em fertirrigação ou concentração na água de entrada (inlet_conc), a massa
+    realmente injetada é C₀ × água infiltrada (o solver ignora a dose da tabela);
+    os % do solver são relativos a essa massa aplicada (nutrient_results[sym]["applied_kg_ha"]).
     Nos demais modos, a dose da tabela.
     """
-    if _is_fertigation(req):
+    _has_inlet = getattr(req, "inlet_conc", None) is not None and float(getattr(req, "inlet_conc", 0.0) or 0.0) > 0
+    if _is_fertigation(req) or _has_inlet:
         try:
             d = (getattr(results, "nutrient_results", {}) or {}).get(symbol) or {}
             v = float(d.get("applied_kg_ha", table_dose))
@@ -506,7 +507,7 @@ def _schedule_for_request(req, crop, total_days: float, sw: int):
         except (TypeError, ValueError):
             _plant_cal = 1.0
         if _is_seas:
-            _rel = _plant_cal - float(sw) + 1.0
+            _rel = _plant_cal - float(sw)
         else:
             # Lâmina: planting_day é dia do ensaio (1-based) — relativo 0-based.
             try:
@@ -588,11 +589,18 @@ def _crop_demands(crop) -> dict:
 
 
 def _crop_citation(req: SimulateRequest, crop) -> str:
-    """Citação da cultura p/ laudo/passos (raiz crescente quando há ciclo)."""
+    """Citação da cultura p/ laudo/passos refletindo exatamente as opções ativas."""
     if crop is None:
         return "Sem cultura: apenas evaporação do solo."
-    _base = (f"Transpiração via Feddes (kc={float(crop.kc):.2f}) + Kc dual FAO-56 "
-             f"(Tp=Kcb·ET0, Ep=Ke·ET0; Allen et al., 1998).")
+    _dual_on = bool(getattr(req, "use_dual_kc", False))
+    _grow_on = bool(getattr(req, "growing_root", False))
+    _cap_on = bool(getattr(req, "uptake_cap", False))
+    if _dual_on:
+        _base = (f"Transpiração via Feddes (kc={float(crop.kc):.2f}) + Kc dual FAO-56 "
+                 f"(Tp=Kcb·ET0, Ep=Ke·ET0; Allen et al., 1998).")
+    else:
+        _base = (f"Transpiração via Feddes (kc={float(crop.kc):.2f}; estilo HYDRUS-1D: "
+                 f"rRoot = Kc·ET0, rSoil = 0).")
     try:
         from hydrus_core import crop as _crop_mod
 
@@ -603,7 +611,7 @@ def _crop_citation(req: SimulateRequest, crop) -> str:
         _cyc, _lengths, _per = None, None, False
     if _per:
         _root_txt = f"raiz fixa em {float(crop.root_depth_cm):.0f} cm (cultura perene)"
-    elif _lengths and len(_lengths) == 4:
+    elif _grow_on and _lengths and len(_lengths) == 4:
         try:
             _rmin = crop.root_depth_min_cm if crop.root_depth_min_cm is not None else getattr(_cyc, "root_depth_min_cm", None)
             _rmin = float(_rmin)
@@ -614,7 +622,7 @@ def _crop_citation(req: SimulateRequest, crop) -> str:
         _root_txt = f"raiz fixa em {float(crop.root_depth_cm):.0f} cm"
     _cap_txt = (" Absorção limitada pela demanda nutricional do ciclo "
                 "(Raij et al. 1997, Boletim 100 IAC; Embrapa; Malavolta 2006; teto pela demanda restante: "
-                "extensão agronômica, não existe no HYDRUS-1D).") if _crop_demands(crop) else ""
+                "extensão agronômica, não existe no HYDRUS-1D).") if (_cap_on and _crop_demands(crop)) else ""
     return f"{_base} {_root_txt}.{_cap_txt}"
 
 
@@ -700,9 +708,7 @@ def _cycle_info(req: SimulateRequest, crop) -> dict:
                 _iroot_int = None
             _lroot_on = bool(_he.get("lRoot"))
             _hcrit_txt = "hCritA = 10000 cm (|h| mínimo na superfície)"
-            _rootdist_txt = ("distribuição radicular: triangular (máx. na superfície); "
-                             "HYDRUS-1D usa Hoffman & van Genuchten 1983 (eq. 2.17) "
-                             "quando a raiz varia — opção futura")
+            _rootdist_txt = "distribuição radicular: triangular (máx. na superfície)"
             if not _lroot_on:
                 try:
                     _is_per_hyd = (_mode == "perennial") or (bool(getattr(_cyc, "perennial", False)) and not _has_cyc)
@@ -756,9 +762,7 @@ def _cycle_info(req: SimulateRequest, crop) -> dict:
                         f"Feddes h1..h4=({float(crop.h1):.0f},{float(crop.h2):.0f},{float(crop.h3):.0f},{float(crop.h4):.0f}) cm; "
                         f"cRootMax = ∞ (absorção passiva total); teto de absorção pela demanda: "
                         f"extensão agronômica, não existe no HYDRUS-1D; "
-                        f"distribuição radicular: triangular (máx. na superfície); "
-                        f"HYDRUS-1D usa Hoffman & van Genuchten 1983 (eq. 2.17) "
-                        f"quando a raiz varia — opção futura. "
+                        f"distribuição radicular: triangular (máx. na superfície). "
                         f"Fonte: Šimůnek et al. (2013) HYDRUS-1D v4.17, eq. 2.21-2.22, Tab. 12.4; FAO-56.")
     if _mode == "perennial" or (bool(getattr(_cyc, "perennial", False)) and not _has_cyc):
         out["cycle_txt"] = (f"Cultura perene ({crop.name}): sem estádios — Kcb constante "
@@ -2165,6 +2169,8 @@ def _sim_params(req: SimulateRequest, results, soil, crop, root_depth: float, to
         "n": float(soil.n),
         "ks": float(soil.ks),
         "bulk_density": float(soil.bulk_density),
+        "vg_l": float(getattr(soil, "l", 0.5)),
+        "uptake_cap": bool(getattr(req, "uptake_cap", False)),
         "kd": float(first.kd) if first is not None else 0.0,
         "kd_citation": "Referência para a textura (ajustável; não calibrado)",
         "dispersivity": float(first.dispersivity_cm) if first is not None else float(req.depth_cm) / 10.0,
@@ -2566,15 +2572,13 @@ def _seasonal_solute_report(req: SimulateRequest, results, soil, crop, root_dept
         ret_deep_pct = max(0.0, _ret_prof_s - ret_root_pct)
         _ret_prof_kg = _kgf(_dd0, "retained_profile_kg_ha", elemental_dose * _ret_prof_s / 100.0)
         _ret_deep_kg = max(0.0, _ret_prof_kg - retained_kg)
-        if crop is not None and float(getattr(crop, "root_depth_cm", 0.0) or 0.0) < prof_depth and ret_root_pct > 0:
-            ret_str = (
-                f"* **Retido na camada avaliada (0–{_root_seas:.0f} cm):** **{ret_root_pct:.1f}%** ({retained_kg:.1f} kg/ha)\n"
-                f"  * *Em subsuperfície ({_root_seas:.0f}–{prof_depth:.0f} cm):* **{ret_deep_pct:.1f}%** ({_ret_deep_kg:.1f} kg/ha)"
-            )
+        if crop is not None and float(getattr(crop, "root_depth_cm", 0.0) or 0.0) < prof_depth:
+            ret_str = f"* **Retido na camada avaliada (0–{_root_seas:.0f} cm):** **{ret_root_pct:.1f}%** ({retained_kg:.1f} kg/ha)"
         else:
             ret_str = f"* **Retido no perfil (0–{prof_depth:.0f} cm):** **{retained_pct:.1f}%** ({retained_kg:.1f} kg/ha)"
         solutes_header_txt = (f"* **Nutriente avaliado:** {nutr_display_name} ({nutr_sym}) | "
                               f"Dose: {_dose0_txt}")
+        _cap_on_s = bool(getattr(req, "uptake_cap", False))
         _capped_s0 = ""
         if bool(_dd0.get("uptake_capped")):
             _capped_s0 = " (limitada pela marcha de absorção da cultura em parte do período"
@@ -2585,7 +2589,8 @@ def _seasonal_solute_report(req: SimulateRequest, results, soil, crop, root_dept
             except (TypeError, ValueError):
                 pass
             _capped_s0 += ")"
-        _upt_line_s = (f"\n* **Absorvido pela cultura (limitado pela demanda):** **{uptaken_pct:.1f}%** ({uptaken_kg:.1f} kg/ha){_capped_s0}"
+        _upt_lbl_s = "Absorvido pela cultura (limitado pela demanda)" if _cap_on_s else "Absorvido pela cultura"
+        _upt_line_s = (f"\n* **{_upt_lbl_s}:** **{uptaken_pct:.1f}%** ({uptaken_kg:.1f} kg/ha){_capped_s0}"
                        if float(uptaken_pct or 0.0) > 0.05 else "")
         try:
             _bot_s = float(((_nr.get(nutr_sym) or {}).get("leached_bottom_pct", 0.0)) or 0.0)
@@ -2615,8 +2620,11 @@ def _seasonal_solute_report(req: SimulateRequest, results, soil, crop, root_dept
                        if float(_cap_s or 0.0) > 0.05 else "")
         _below_kg_s = _kgf(_dd0, "leached_kg_ha", elemental_dose * leached_pct / 100.0) - _kgf(_dd0, "leached_bottom_kg_ha", elemental_dose * _bot_s / 100.0)
         _bot_kg_s = _kgf(_dd0, "leached_bottom_kg_ha", elemental_dose * _bot_s / 100.0)
-        solutes_block_txt = (f"{ret_str}\n"
-                             f"* **Abaixo da camada no perfil ({_root_seas:.0f}–{prof_depth:.0f} cm):** **{_below_s:.1f}%** ({max(0.0, _below_kg_s):.1f} kg/ha)\n"
+        _below_line_s = (
+            f"\n* **Abaixo da camada no perfil ({_root_seas:.0f}–{prof_depth:.0f} cm):** **{_below_s:.1f}%** ({max(0.0, _below_kg_s):.1f} kg/ha)"
+            if _root_seas < prof_depth - 1e-6 else ""
+        )
+        solutes_block_txt = (f"{ret_str}{_below_line_s}\n"
                              f"* **Lixiviado ({prof_depth:.0f} cm):** **{_bot_s:.1f}%** ({_bot_kg_s:.1f} kg/ha)"
                              f"{_upt_line_s}{_cap_line_s}\n"
                              f"* **Profundidade do pico máximo:** **{_peak_txt}**")
@@ -2634,11 +2642,16 @@ def _seasonal_solute_report(req: SimulateRequest, results, soil, crop, root_dept
         )
     except Exception:
         _hydro_seas = ""
+    _upt_scope_s = (
+        "Absorção **pela cultura (limitada pela demanda nutricional do ciclo)**. "
+        if bool(getattr(req, "uptake_cap", False))
+        else ("Absorção **passiva pela cultura** (proporcional à transpiração, sem teto de demanda). " if crop is not None else "")
+    )
     _scope_seas = (
         "\n\n> ℹ️ **Escopo e limites:** cada soluto representa uma **espécie química fixa** "
         "(N como NO₃⁻, K como K⁺, S como SO₄²⁻); o modelo **não simula transformações químicas**. "
         "Kd de **referência bibliográfica** para a textura do solo, ajustáveis — **não calibrados** "
-        "para este talhão. Absorção **pela cultura (limitada pela demanda nutricional do ciclo)**. "
+        f"para este talhão. {_upt_scope_s}"
         "Uso recomendado: **comparação entre manejos/cenários**, não previsão garantida."
     )
     report = f"""### Laudo de Simulação — Série Hídrica ({_n_win} dias, janela {_win_txt})
@@ -2686,10 +2699,11 @@ def build_report(req: SimulateRequest, results, soil, crop, root_depth: float,
                 f" (janela de análise: dias {_sw_r}–{_ew_r})"
                 if (_sw_r > 1 or _ew_r < _full_len) else ""
             )
+            _base_src_w = getattr(req, "series_source_label", None) or "Série climática do polo (NASA POWER)"
             base = seasonal_water_only_report(
                 soil=soil, crop=crop, prof_depth=float(params["profile_depth_cm"]),
                 total_rain=float(total_rain), n_win=_n_win_r, win_txt=_win_txt_r,
-                source_label=f"Série diária informada pelo usuário{_win_suffix}",
+                source_label=f"{_base_src_w}{_win_suffix}",
                 drainage_mm=float(params["drainage_mm"]), runoff_mm=float(runoff),
                 storage_mm=float(storage),
                 obs_depths_cm=list(getattr(results, "obs_depths_cm", []) or []),
@@ -2719,8 +2733,9 @@ def build_report(req: SimulateRequest, results, soil, crop, root_depth: float,
                 initial_head_cm=req.initial_head_cm,
                 applied_mm=_applied_rep,
             )
-        step_md, step_html = generate_simulation_step_by_step(params)
-        return f"{base}\n\n---\n\n{step_md}"
+        # Passo a passo é servido em /jobs/{id}/steps e concatenado pelo frontend
+        # (evita duplicação da Memória de Cálculo na tela de resultados).
+        return base
 
     first = (req.solutes or [None])[0]
     # B) dose efetiva em fertirrigação; resultados copiados com dose efetiva.

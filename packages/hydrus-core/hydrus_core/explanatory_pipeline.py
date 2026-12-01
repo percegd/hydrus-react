@@ -135,6 +135,7 @@ def _generate_water_only_step_by_step(p: Dict[str, Any]) -> Tuple[str, str]:
     m = 1.0 - (1.0 / n) if n > 1.0 else 0.3
     ks = float(p.get("ks", 65.0))
     rho_b = float(p.get("bulk_density", 1.30))
+    vg_l = float(p.get("vg_l", 0.5))
 
     rain_mm = float(p.get("rain_mm", 0.0))
     total_days = float(p.get("total_days", 1.0))
@@ -177,8 +178,14 @@ def _generate_water_only_step_by_step(p: Dict[str, Any]) -> Tuple[str, str]:
     q_avg = (rain_mm / 10.0) / max(total_days, 1.0)
     theta_active = max(theta_r + 0.05, min(theta_s - 0.02, theta_cc * 0.90))
     v_pore = q_avg / theta_active if theta_active > 0 else 0.0
-    # Fechamento do balanço: ET efetiva = Entrada − Escoamento − Drenagem − Δ Armazenamento
-    et_balance_mm = rain_mm - runoff_mm - drainage_mm - storage_mm
+    # ET real do solver (evap_mm + transp_mm) quando disponível; senão fechamento por diferença.
+    _evap_tot = p.get("evap_mm")
+    _transp_tot = p.get("transp_mm")
+    if _evap_tot is not None or _transp_tot is not None:
+        et_balance_mm = float(_evap_tot or 0.0) + float(_transp_tot or 0.0)
+    else:
+        et_balance_mm = rain_mm - runoff_mm - drainage_mm - storage_mm
+    closure_mm = rain_mm - runoff_mm - drainage_mm - storage_mm - et_balance_mm
 
     global _LATEST_SIM_RESULT
     img_b64 = _LATEST_SIM_RESULT.get("img_base64", "") if _LATEST_SIM_RESULT else ""
@@ -223,6 +230,7 @@ def _generate_water_only_step_by_step(p: Dict[str, Any]) -> Tuple[str, str]:
         "m": f"{m:.4f}",
         "ks": f"{ks:.1f}",
         "rho_b": f"{rho_b:.2f}",
+        "vg_l": f"{vg_l:.2f}",
         "rain_mm": f"{rain_mm:.1f}",
         "total_days": f"{total_days:.0f}",
         "profile_depth": f"{profile_depth:.0f}",
@@ -243,6 +251,7 @@ def _generate_water_only_step_by_step(p: Dict[str, Any]) -> Tuple[str, str]:
         "runoff_mm": f"{runoff_mm:.1f}",
         "storage_mm": f"{storage_mm:+.1f}",
         "et_balance_mm": f"{et_balance_mm:.1f}",
+        "closure_mm": f"{closure_mm:+.2f}",
         "et0_mm_day": f"{et0_mm_day:.2f}",
         "evap_mm_day": f"{evap_mm_day:.2f}",
         "transp_mm_day": f"{transp_mm_day:.2f}",
@@ -267,6 +276,7 @@ evaporação do solo e, quando há cultura, à absorção radicular (Feddes).
 | **Parâmetro de Escala $\alpha$** | $\alpha$ | **{{alpha}}** | $\text{cm}^{-1}$ | Inverso da sucção de borbulhamento |
 | **Índice de Distribuição de Poros** | $n$ | **{{n}}** | - | $m = 1 - 1/n = {{m}}$ |
 | **Condutividade Hidráulica Saturada** | $K_s$ | **{{ks}}** | cm/dia | Infiltração máxima em saturação |
+| **Tortuosidade (Mualem)** | $l$ | **{{vg_l}}** | - | Expoente de conectividade dos poros |
 | **Densidade Aparente do Solo** | $\rho_b$ | **{{rho_b}}** | $\text{g/cm}^3$ | Massa seca por volume |
 | **Lâmina de Água (chuva/irrigação)** | $P$ | **{{rain_mm}}** | mm | Entrada de água no perfil |
 | **Período de Simulação** | $t_{\text{total}}$ | **{{total_days}}** | dias | Tempo físico simulado |
@@ -326,7 +336,8 @@ $$
 | **Escoamento superficial ($RO$)** | {{runoff_mm}} mm |
 | **Drenagem no fundo do perfil ($D$)** | {{drainage_mm}} mm |
 | **Δ Armazenamento no perfil ($\Delta S = \theta_f - \theta_i$)** | {{storage_mm}} mm |
-| **Evapotranspiração efetiva ($ET = P - RO - D - \Delta S$)** | **{{et_balance_mm}} mm** |
+| **Evapotranspiração real ($ET = E + T$)** | **{{et_balance_mm}} mm** |
+| **Resíduo de fechamento numérico ($P - RO - D - \Delta S - ET$)** | {{closure_mm}} mm |
 
 > **Fechamento do balanço:** com os valores acima, a água que entra sai por escoamento,
 > drenagem profunda, armazenamento e evapotranspiração. A demanda atmosférica adotada foi
@@ -554,6 +565,7 @@ def generate_simulation_step_by_step(params: Optional[Dict[str, Any]] = None) ->
     m = 1.0 - (1.0 / n) if n > 1.0 else 0.3
     ks = float(p.get("ks", 65.0))
     rho_b = float(p.get("bulk_density", 1.30))
+    vg_l = float(p.get("vg_l", 0.5))
     disp = float(p.get("dispersivity", 16.84))
 
     # Citação e rastreabilidade científica do Kd por elemento
@@ -885,9 +897,35 @@ def generate_simulation_step_by_step(params: Optional[Dict[str, Any]] = None) ->
         _etapa1_origem_html = (f"Estequiometria do adubo comercial com garantia de "
                                f"<b>{pct_gross:.1f}% de {nutr_sym}</b> (Garantia MAPA / Rótulo Comercial).")
 
+    _ptop_s = float(p.get("placement_top_cm", 0.0) or 0.0)
+    _pbot_s = float(p.get("placement_bottom_cm", 2.0) or 0.0)
+    if _pbot_s > _ptop_s and _ptop_s > 0.0:
+        _dose_placement_desc = f"Quantidade aplicada na camada {_ptop_s:.0f}–{_pbot_s:.0f} cm"
+    elif _pbot_s <= 0.0 and _ptop_s <= 0.0:
+        _dose_placement_desc = "Massa injetada via água de entrada / fertirrigação"
+    else:
+        _dose_placement_desc = "Quantidade aplicada na superfície"
+    _uptake_cap_on = bool(p.get("uptake_cap", False))
+    if not has_crop:
+        _scope_uptake_line = ""
+    elif _uptake_cap_on:
+        _scope_uptake_line = (
+            "\n* **Absorção pela cultura:** proporcional à transpiração e à concentração dissolvida, "
+            "**limitada pela demanda nutricional da cultura no ciclo** (teto por nutriente; o excedente permanece no solo); "
+            "representa o potencial de captura sob essa demanda, não uma previsão garantida."
+        )
+    else:
+        _scope_uptake_line = (
+            "\n* **Absorção pela cultura:** absorção passiva proporcional à transpiração e à concentração dissolvida "
+            "(sem teto de demanda; estilo HYDRUS-1D)."
+        )
+
     # Contexto para substituição de placeholders
     ctx = {
         "dose_table_label": _dose_table_label,
+        "dose_placement_desc": _dose_placement_desc,
+        "scope_uptake_line": _scope_uptake_line,
+        "vg_l": f"{vg_l:.2f}",
         "etapa1_origem_md": _etapa1_origem_md,
         "etapa1_origem_html": _etapa1_origem_html,
         "graph_section": graph_section,
@@ -977,7 +1015,7 @@ def generate_simulation_step_by_step(params: Optional[Dict[str, Any]] = None) ->
 | Parâmetro de Entrada | Símbolo | Valor Adotado | Unidade | Significado na Simulação |
 | :--- | :---: | :---: | :---: | :--- |
 | **Fertilizante Selecionado** | - | **{{fert_name}}** | - | Fonte de adubo informada |
-| **{{dose_table_label}}** | $D_{\text{adubo}}$ | **{{gross_dose}}** | kg/ha | Quantidade aplicada na superfície |
+| **{{dose_table_label}}** | $D_{\text{adubo}}$ | **{{gross_dose}}** | kg/ha | {{dose_placement_desc}} |
 | **Nutriente Avaliado** | - | **{{nutr_name}} ({{nutr_sym}})** | - | Elemento monitorado no solo |
 | **Dose Elementar Líquida** | $M_{\text{líq}}$ | **{{elem_dose}}** | kg/ha | Fração pura ativa do elemento |
 | **Solo Utilizado** | - | **{{soil_name}}** | - | Matriz física do perfil |
@@ -986,6 +1024,7 @@ def generate_simulation_step_by_step(params: Optional[Dict[str, Any]] = None) ->
 | **Parâmetro de Escala $\alpha$** | $\alpha$ | **{{alpha}}** | $\text{cm}^{-1}$ | Inverso da sucção de borbulhamento |
 | **Índice de Distribuição de Poros** | $n$ | **{{n}}** | - | $m = 1 - 1/n = {{m}}$ |
 | **Condutividade Hidráulica Saturada** | $K_s$ | **{{ks}}** | cm/dia | Infiltração máxima em saturação |
+| **Tortuosidade (Mualem)** | $l$ | **{{vg_l}}** | - | Expoente de conectividade dos poros |
 | **Densidade Aparente do Solo** | $\rho_b$ | **{{rho_b}}** | $\text{g/cm}^3$ | Massa seca por volume de solo |
 | **Coeficiente de Adsorção** | $K_d$ | **{{kd}}** | $\text{cm}^3/\text{g}$ | {{kd_cit}} |
 | **Dispersividade Longitudinal** | $\lambda$ | **{{disp}}** | cm | Espalhamento mecânico da pluma |
@@ -1120,8 +1159,7 @@ $$
 
 ### Escopo e Limites da Simulação
 * **Espécies simuladas:** cada soluto representa uma espécie química fixa (N como NO₃⁻, K como K⁺, S como SO₄²⁻); o modelo **não simula transformações químicas** entre espécies.
-* **Kd de referência:** valores de literatura para a textura do solo, ajustáveis na tabela de nutrientes — **não calibrados experimentalmente** para este talhão.
-* **Absorção pela cultura:** proporcional à transpiração e à concentração dissolvida, **limitada pela demanda nutricional da cultura no ciclo** (teto por nutriente; o excedente permanece no solo); representa o potencial de captura sob essa demanda, não uma previsão garantida.
+* **Kd de referência:** valores de literatura para a textura do solo, ajustáveis na tabela de nutrientes — **não calibrados experimentalmente** para este talhão.{{scope_uptake_line}}
 * **Uso recomendado:** comparação entre manejos/cenários, não previsão quantitativa garantida de absorção ou perda para a cultura.
 
 """.strip()
