@@ -634,10 +634,18 @@ def root_distribution(z: np.ndarray, root_depth_cm: float) -> np.ndarray:
     """
     bz = np.maximum(0.0, 2.0 * (1.0 - z / root_depth_cm) / root_depth_cm)
     bz[z > root_depth_cm] = 0.0
-    # Re-normalize so that sum(bz * dz) = 1 for any grid spacing
+    # Renormaliza pelos volumes nodais (meio volume nas fronteiras), como
+    # o HYDRUS-1D faz com Beta (INPUT.FOR: SBeta com (x(i+1)-x(i-1))/2):
+    # sum(bz * dV) = 1, para que Tp potencial seja integralmente
+    # realizavel sem estresse. Com dz cheio a integral efetiva era
+    # 1 - b(0)*dz/2 (~1,6% a menos em dz=1, raiz 60 cm).
     if len(z) > 1:
-        dz_approx = z[1] - z[0]
-        integral = np.sum(bz) * dz_approx
+        w = np.empty_like(z, dtype=float)
+        w[0] = (z[1] - z[0]) / 2.0
+        w[-1] = (z[-1] - z[-2]) / 2.0
+        if len(z) > 2:
+            w[1:-1] = (z[2:] - z[:-2]) / 2.0
+        integral = float(np.sum(bz * w))
         if integral > 0.0:
             bz = bz / integral
     return bz

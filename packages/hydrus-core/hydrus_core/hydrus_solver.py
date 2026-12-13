@@ -37,6 +37,11 @@ class SimulationConfig:
     # None = malha histórica int(depth/dz)+1 com dz do próprio campo.
     # Inteiro = número de nós (nz); dz passa a ser depth/(nz-1).
     n_nodes: Optional[int] = None
+    # Limite de secamento superficial (hCritA do HYDRUS-1D), em cm de carga
+    # (sinal negativo). Padrao -10.000 cm: escolha de modelagem documentada
+    # (solo seco limita a evaporacao real). Para reproduzir casos HYDRUS-1D
+    # com hCritA = 1e6 (praticamente sem limite), usar h_crit_a_cm = -1e6.
+    h_crit_a_cm: float = -10000.0
 
     def __post_init__(self):
         # F3: domínio com teto sensato (1 cm .. 500 cm). Sem teto, malha
@@ -208,6 +213,7 @@ class Hydrus1DSimulator:
         h_it[0] = float(h_top)
         return h_it, False
 
+
     def run(
         self,
         initial_moisture_pct: float,      # Umidade inicial como % da capacidade de campo (~0.3 a 0.8)
@@ -243,6 +249,7 @@ class Hydrus1DSimulator:
         initial_profile: Optional[List[Tuple[float, float]]] = None,  # (profundidade cm, h ou θ)
         initial_profile_kind: str = "h",   # "h" ou "theta"
         diffusion_cm2_day: Optional[float] = None,  # None = 1,0 cm²/dia (histórico)
+        initial_conc_aq_mg_l: Optional[List[Tuple[float, float]]] = None,  # opt-in: [(profundidade cm, conc. aquosa inicial mg/L)] interpolado nos nós; None = comportamento histórico (residual 0-20 cm). Substitui o residual do soluto; contabilidade de massa com meio volume nos nós de fronteira (convenção HYDRUS-1D), sem mudar o transporte.
         snap_print_times: bool = False,    # True = o passo não atravessa um tempo de impressão
     ) -> SimulationResults:
         """
@@ -488,7 +495,8 @@ class Hydrus1DSimulator:
                     "z_app_bottom_cm": n_item.get("z_app_bottom_cm", z_app_bottom_cm),
                     "initial_residual_mg_dm3": n_item.get("initial_residual_mg_dm3", None),
                     "fertigation_c0_mg_l": n_c0,
-                    "fertigation_pulse_days": n_pulse
+                    "fertigation_pulse_days": n_pulse,
+                    "initial_conc_aq_mg_l": n_item.get("initial_conc_aq_mg_l", initial_conc_aq_mg_l)
                 })
         else:
             # Compatibilidade retroativa (API/testes): sem lista de nutrientes,
@@ -517,7 +525,8 @@ class Hydrus1DSimulator:
                 "z_app_bottom_cm": z_app_bottom_cm,
                 "initial_residual_mg_dm3": None,
                 "fertigation_c0_mg_l": float(fertigation_c0_mg_l),
-                "fertigation_pulse_days": float(fertigation_pulse_days)
+                "fertigation_pulse_days": float(fertigation_pulse_days),
+                "initial_conc_aq_mg_l": initial_conc_aq_mg_l
             })
 
         def _inject_dose(n_item):
@@ -588,6 +597,27 @@ class Hydrus1DSimulator:
                 n_item["residual_mg_cm2"] = float(res_conc_mg_cm3 * np.count_nonzero(residual_mask) * dz)
             else:
                 n_item["residual_mg_cm2"] = 0.0
+
+            # 2.2b Concentração inicial por nó (opt-in, ex. benchmark HYDRUS-1D):
+            # pares (profundidade, mg/L aquoso) interpolados linearmente nos nós.
+            # c_prof guarda massa total [mg/cm3 de solo] = c_aq * (theta + rho*Kd).
+            _ic = n_item.get("initial_conc_aq_mg_l")
+            n_item["initial_conc_optin"] = _ic is not None
+            if _ic is not None:
+                try:
+                    _pts = sorted((float(a), float(b)) for a, b in _ic)
+                except (TypeError, ValueError):
+                    raise ValueError("initial_conc_aq_mg_l deve ser lista de pares (profundidade_cm, mg_L).")
+                if not _pts or any(b < 0 for _, b in _pts):
+                    raise ValueError("initial_conc_aq_mg_l: pares vazios ou concentração negativa.")
+                _c_aq = np.interp(z, [a for a, _ in _pts], [b for _, b in _pts]) * 0.001  # mg/cm3 agua
+                _ret0 = theta + self.soil.bulk_density * max(0.0, float(n_item["kd"]))
+                n_item["c_prof"] = _c_aq * _ret0
+                _w0 = np.full(nz, dz); _w0[0] = dz * 0.5; _w0[-1] = dz * 0.5
+                n_item["residual_mg_cm2"] = float(np.sum(n_item["c_prof"] * _w0))
+                n_item["initial_mass_mg_cm2"] = n_item["residual_mg_cm2"]
+            else:
+                n_item["initial_mass_mg_cm2"] = float(n_item.get("residual_mg_cm2", 0.0))
 
             # 2.3 Injeção da dose inicial aplicada (ou diferida para o dia de aplicação)
             if application_day <= 0.0:
@@ -792,6 +822,22 @@ class Hydrus1DSimulator:
                         _fend = _crop_mod._logistic_f(_col_offset + float(self.cfg.total_days), _col_L) - _crop_mod._logistic_f(_col_offset, _col_L)
                     _ni["uptake_cap_mg_cm2"] = float(_dem) * 0.01 * max(0.0, _fend)
         _last_root_day = -1
+        # Alternancia do contorno atmosferico (hCritA): False = fluxo prescrito
+        # (chuva - evaporacao potencial); True = carga prescrita h = h_crit_a_cm
+        # na superficie, com evaporacao real resultante do balanco. Persiste
+        # entre passos; a troca e verificada apos cada passo aceito/tentado.
+        _evap_dirichlet = False
+        _evap_switch_retries = 0
+        # Limite numerico do h_crit efetivo: alem de -30.000 cm (pF ~4,5)
+        # theta = theta_r e K esta no piso; o valor da carga superficial nao
+        # carrega mais informacao fisica (a oferta de evaporacao e decidida
+        # pelo perfil abaixo) e a Jacobiana fica mal condicionada. Com teto
+        # de -50.000 cm, malha fina (dz=0,5) aceitava centenas de passos sem
+        # convergencia; com -30.000 cm converge total e a evaporacao anual
+        # muda <0,2% (benchmark efeito-malha.md). Valores mais negativos
+        # (ex.: -1e6, o hCritA=1e6 do HYDRUS-1D, cuja tabela de h vai so ate
+        # hTabN=10.000) sao tratados como -30.000 cm.
+        _h_crit_eff = max(float(self.cfg.h_crit_a_cm), -30000.0)
         _root_max_for_mask = float(self.crop.root_depth_cm) if self.crop else float(getattr(self.config, "target_depth_cm", 30.0))
         if _sched is not None and _sched_n > 0:
             try:
@@ -891,12 +937,18 @@ class Hydrus1DSimulator:
                 evap_pot_cm_day = max(0.0, float(evap_cm_day))
             else:
                 evap_pot_cm_day = float(_ep_pot) if self.crop else max(0.0, float(et0_today_mm) / 10.0 - transpiration_demand_cm_day)
-            if evap_pot_cm_day > 0.0:
-                k0_surf = hydraulic_conductivity(np.array([h[0]]), self.soil)[0]
-                max_evap = max(0.0, ((h[1] - (-10000.0)) / dz) * k0_surf)
-                evap_act_cm_day = min(evap_pot_cm_day, max_evap)
-            else:
-                evap_act_cm_day = 0.0
+            # hCritA como alternancia de contorno (HYDRUS-1D), nao teto de fluxo:
+            # em modo fluxo a evaporacao potencial entra integral no fluxo
+            # prescrito; se a superficie atingir h_crit_a_cm, o passo e refeito
+            # com carga prescrita e a evaporacao real sai do balanco da
+            # meia-celula (ver verificacao apos o Newton). evap_act abaixo e
+            # provisorio no modo carga; e recalculado antes da contabilidade.
+            _evap_bc_active = (not _dirichlet) and (not _neumann_flux) and evap_pot_cm_day > 0.0
+            if not _evap_bc_active:
+                _evap_dirichlet = False
+            evap_act_cm_day = float(evap_pot_cm_day) if _evap_bc_active else 0.0
+            _evap_need_switch = False
+            _evap_act_bc = None
             # Fluxo líquido no topo (infiltração descendente menos evaporação ascendente).
             # Carga ou fluxo prescrito substituem o contorno atmosférico: não há
             # evaporação de superfície somada (o HYDRUS também não soma as duas).
@@ -948,6 +1000,9 @@ class Hydrus1DSimulator:
                 h_old = h.copy()
                 theta_old = theta.copy()
                 h_new = h_old.copy()
+                if _evap_dirichlet:
+                    # chute ja no limite: residuo da linha do topo nasce zero
+                    h_new[0] = _h_crit_eff
             
                 # R3: definicao UNICA de theta(h) em todo o passo (Richards +
                 # transporte + diagnostico). theta(h) = VG(h) + eps_sat*softplus(h):
@@ -987,10 +1042,11 @@ class Hydrus1DSimulator:
                     q = kf * g
                     Fv = dV * (th - th_old) / dt_step + s * dV
                     Fv[1:-1] += q[1:] - q[:-1]
-                    if _dirichlet:
-                        # Nó da superfície com h fixo (Dirichlet). O fluxo de topo
-                        # sai do balanço da meia-célula depois da convergência.
-                        Fv[0] = hv[0] - _h_top
+                    if _dirichlet or _evap_dirichlet:
+                        # Nó da superfície com h fixo (Dirichlet prescrito ou
+                        # limite hCritA). O fluxo de topo sai do balanço da
+                        # meia-célula depois da convergência.
+                        Fv[0] = hv[0] - (_h_top if _dirichlet else _h_crit_eff)
                     else:
                         Fv[0] += q[0] - infil_step
                     # F1: drenagem livre = K(h_fundo) (gradiente unitário no fundo,
@@ -1032,7 +1088,7 @@ class Hydrus1DSimulator:
                     J_diag = np.empty(nz)
                     J_sup = np.zeros(nz - 1)  # coef. de h_{i+1} na linha i
                     J_sub = np.zeros(nz - 1)  # coef. de h_{i-1} na linha i
-                    if _dirichlet:
+                    if _dirichlet or _evap_dirichlet:
                         J_diag[0] = 1.0
                         J_sup[0] = 0.0
                     else:
@@ -1079,24 +1135,70 @@ class Hydrus1DSimulator:
                     F = F_try
                     norm_F = norm_try
                     n_picard_it = it + 1
+                    if (_evap_bc_active and not _evap_dirichlet
+                            and h_new[0] < _h_crit_eff
+                            - 1e-6 * max(1.0, abs(_h_crit_eff))):
+                        # cruzou hCritA: nao gastar iteracoes no modo invalido;
+                        # a verificacao abaixo refaz o passo em carga prescrita
+                        break
                     if step_max < self.cfg.picard_tol or norm_F < 1e-2 * norm_F0:
                         # criterio de passo fino OU queda de 100x no residuo da
                         # itacao (fluxo de saida ~ 1% do desbalanceio inicial)
                         converged = True
                         break
             
+                # Verificacao da alternancia hCritA sobre a solucao do passo:
+                # fluxo prescrito so e valido com h[0] >= h_crit; carga
+                # prescrita so e valida se a evaporacao resultante nao passar
+                # da potencial. Violacao => refazer o passo no outro modo
+                # (antes de reduzir dt: cruzar o limite nao e falha numerica).
+                if _evap_bc_active:
+                    _tol_h = 1e-6 * max(1.0, abs(_h_crit_eff))
+                    if not _evap_dirichlet:
+                        _evap_need_switch = bool(h_new[0] < _h_crit_eff - _tol_h)
+                    else:
+                        _kn = hydraulic_conductivity(h_new, self.soil)
+                        _q0 = float(0.5 * (_kn[0] + _kn[1]) * (1.0 - (h_new[1] - h_new[0]) / dz))
+                        _s0 = 0.0
+                        if self.crop:
+                            _s0 = float((feddes_water_stress(h_new, self.crop) * self.root_b * transpiration_demand_cm_day)[0])
+                        _q_top_bc = float(dV[0] * (float(_theta(h_new)[0]) - float(theta_old[0])) / dt + _q0 + _s0 * dV[0])
+                        _evap_act_bc = float(infil_rate_cm_day) - _q_top_bc
+                        _evap_need_switch = bool(_evap_act_bc > float(evap_pot_cm_day) + 1e-6)
                 # Se nao convergiu, reduz dt e tenta novamente
                 stuck_at_floor = False
-                if not converged and dt > self.cfg.dt_min:
+                if not converged and dt > self.cfg.dt_min and not _evap_need_switch:
                     dt = max(dt * 0.5, self.cfg.dt_min)
                     continue
-                if not converged:
+                if not converged and not _evap_need_switch:
                     # Fallback no piso de dt: aceita a ultima iterate (residuo minimo
                     # do line search) e volta a crescer o passo, evitando travamento.
                     # R1: exposto via SimulationResults.converged=False.
                     stuck_at_floor = True
                     non_converged_steps += 1
             
+            # Alternancia hCritA: refaz o passo no outro modo. Oscilacao
+            # repetida indica dt grande demais cruzando o limite: reduz dt.
+            if _evap_need_switch:
+                _evap_switch_retries += 1
+                _evap_dirichlet = not _evap_dirichlet
+                if _evap_switch_retries >= 2:
+                    _evap_switch_retries = 0
+                    if dt > self.cfg.dt_min:
+                        dt = max(dt * 0.5, self.cfg.dt_min)
+                        continue
+                    # piso de dt: aceita o modo corrente e registra se nao convergiu
+                    if not converged:
+                        stuck_at_floor = True
+                        non_converged_steps += 1
+                else:
+                    continue
+            else:
+                _evap_switch_retries = 0
+            if _evap_bc_active and _evap_dirichlet and _evap_act_bc is not None:
+                # evaporacao real do balanco da meia-celula (sem clip: o
+                # fechamento hidrico usa exatamente este valor)
+                evap_act_cm_day = float(_evap_act_bc)
             # Carga prescrita: o fluxo que fecha a meia-célula do topo
             # (Darcy na primeira face + variação de armazenamento do nó fixo).
             if _dirichlet:
@@ -1315,7 +1417,10 @@ class Hydrus1DSimulator:
                 theta_bot_0 = 0.5 * (theta_safe[0] + theta_safe[1])
                 disp_bot_0 = (theta_bot_0 * d_bot_0) / (dz * dz)
 
-                B_sol[0] = (ret_cap[0] / dt) + disp_bot_0 + q_down[0] + _up_0
+                _fv = 0.5 if n_item.get("initial_conc_optin") else 1.0  # meio volume na fronteira (FV/HYDRUS)
+                if _fv != 1.0:
+                    rhs_sol[0] *= _fv; rhs_sol[-1] *= _fv
+                B_sol[0] = (_fv * ret_cap[0] / dt) + disp_bot_0 + q_down[0] + _up_0
                 # Fluxo ascendente no topo (evaporação): o soluto NÃO cruza a superfície,
                 # logo o nó 0 apenas recebe o soluto que sobe do nó 1 (sem saída de massa).
                 C_sol[0] = -(disp_bot_0 + q_up[0])
@@ -1330,13 +1435,11 @@ class Hydrus1DSimulator:
                     _t_since_app = t - application_day
                     if t >= application_day and (pulse_d <= 0.0 or _t_since_app <= pulse_d):
                         c_in_aq = c0_fert * 0.001  # mg/L -> mg/cm3 de água
-                        if _neumann_flux:
-                            # Cauchy com o fluxo de contorno (q prescrito), não o da face interna.
-                            rhs_sol[0] += (float(infil_rate_cm_day) / dz) * c_in_aq
-                            dm_fert = float(infil_rate_cm_day) * c_in_aq * dt
-                        else:
-                            rhs_sol[0] += q_down[0] * c_in_aq
-                            dm_fert = q_down[0] * dz * c_in_aq * dt
+                        # Cauchy (tipo 3 HYDRUS): cTop entra com o fluxo superficial
+                        # de infiltracao, nao com o fluxo da primeira face interna
+                        # (que subcontava a entrada em ~27% no benchmark Caso A).
+                        rhs_sol[0] += (float(infil_rate_cm_day) / dz) * c_in_aq
+                        dm_fert = float(infil_rate_cm_day) * c_in_aq * dt
                         n_item["applied_mg_cm2"] += dm_fert
                         n_item["released_mg_cm2"] += dm_fert
 
@@ -1346,16 +1449,59 @@ class Hydrus1DSimulator:
                 disp_top_n = (theta_top_n * d_top_n) / (dz * dz)
                 adv_out_n = max(q_bottom, 0.0) / dz
 
-                B_sol[-1] = (ret_cap[-1] / dt) + disp_top_n + adv_out_n + q_up[-1] + float(_up_last if self.crop else 0.0)
+                B_sol[-1] = (_fv * ret_cap[-1] / dt) + disp_top_n + adv_out_n + q_up[-1] + float(_up_last if self.crop else 0.0)
                 A_sol[-1] = -(disp_top_n + q_down[-1])
 
-                # Resolver sistema de soluto
+                # Resolver sistema de soluto.
+                # Advecção: upwind implícito (matriz M, estável) + correção
+                # antidifusiva TVD (MUSCL/van Leer) por deferred correction
+                # com iteração de Picard no passo. O upwind puro injeta
+                # dispersividade numérica dz/2 (3,5 cm na malha de 7 cm do
+                # benchmark Caso A, contra 1,5 cm físicos) e antecipava a
+                # frente, inflando a lixiviação em +27% vs HYDRUS-1D
+                # (Galerkin sem upwind, lUpW=f). A correção é fluxo nas
+                # faces internas, antissimétrica entre células vizinhas:
+                # conserva massa exatamente. Faces de fronteira (topo/fundo,
+                # nos nós extremos) não recebem correção — a saída pelo
+                # fundo segue q_bottom*c[-1], consistente com a matriz.
                 ab_sol = np.zeros((3, nz))
                 ab_sol[0, 1:] = C_sol
                 ab_sol[1, :] = B_sol
                 ab_sol[2, :-1] = A_sol
 
-                c_aq_new = linalg.solve_banded((1, 1), ab_sol, rhs_sol)
+                _rhs_base = rhs_sol
+                _c_ref = np.maximum(c_aq_old, 0.0)
+                c_aq_new = _c_ref
+                for _it_tvd in range(10):
+                    _c = _c_ref
+                    # valor de face MUSCL nas faces internas i|i+1
+                    _down_q = q_faces >= 0.0
+                    _up = np.where(_down_q, _c[:-1], _c[1:])
+                    _dn = np.where(_down_q, _c[1:], _c[:-1])
+                    _prev = np.empty(nz - 1)
+                    _prev[0] = _c[0]
+                    if nz > 2:
+                        _prev[1:] = _c[:-2]
+                    _next = np.empty(nz - 1)
+                    _next[-1] = _c[-1]
+                    if nz > 2:
+                        _next[:-1] = _c[2:]
+                    _grad_up = np.where(_down_q, _c[:-1] - _prev, _c[1:] - _next)
+                    _r = np.where(np.abs(_grad_up) > 1e-300,
+                                  (_dn - _up) / np.where(np.abs(_grad_up) > 1e-300, _grad_up, 1.0),
+                                  0.0)
+                    _phi = (_r + np.abs(_r)) / (1.0 + np.abs(_r))  # van Leer; 0 se r<0
+                    _c_face = _up + 0.5 * _phi * _grad_up
+                    _f_corr = q_faces * (_c_face - _up)  # fluxo antidifusivo [mg/cm2/dia]
+                    _div = np.zeros(nz)
+                    _div[:-1] += _f_corr
+                    _div[1:] -= _f_corr
+                    rhs_sol = _rhs_base - _div / dz
+                    c_aq_new = linalg.solve_banded((1, 1), ab_sol, rhs_sol)
+                    _delta = float(np.max(np.abs(c_aq_new - _c_ref))) if nz else 0.0
+                    _c_ref = c_aq_new
+                    if _delta <= 1e-12 + 1e-10 * float(np.max(np.abs(c_aq_new)) if nz else 0.0):
+                        break
                 # R2-revisao :659: piso fisico de nao-negatividade (C_aq >= 0).
                 # Mantido por ser restrição física (concentração negativa não
                 # existe), não máscara de balanço como o clip de pct; eventual
@@ -1386,6 +1532,11 @@ class Hydrus1DSimulator:
                     dt = min(max(dt * 1.5, self.cfg.dt_min * 10.0), self.cfg.dt_max)
                 elif converged and n_picard_it <= 3:
                     dt = min(dt * 1.5, self.cfg.dt_max)
+                elif converged and n_picard_it > 7:
+                    # passo dificil (ex.: superficie muito seca): encolhe o
+                    # proximo dt em vez de crescer e pagar halvings repetidos
+                    # (analogico ao DMul2/ItMax do HYDRUS-1D)
+                    dt = max(dt * 0.33, self.cfg.dt_min)
                 else:
                     dt = min(dt * 1.2, self.cfg.dt_max)
                 
@@ -1457,11 +1608,14 @@ class Hydrus1DSimulator:
             rem_capsule_m = max(0.0, applied_m - rel_m)
 
             c_final = n_item["c_prof"]
-            m_root = float(np.sum(c_final[root_mask] * dz))
-            m_below = float(np.sum(c_final[below_root_mask] * dz))
+            _wv = np.full(nz, dz)
+            if n_item.get("initial_conc_optin"):
+                _wv[0] = dz * 0.5; _wv[-1] = dz * 0.5  # meio volume nas fronteiras (HYDRUS-1D)
+            m_root = float(np.sum(c_final[root_mask] * _wv[root_mask]))
+            m_below = float(np.sum(c_final[below_root_mask] * _wv[below_root_mask]))
             m_leached = float(n_item["leached_bottom"])
             m_lost_total = m_below + m_leached
-            m_profile = float(np.sum(c_final * dz))
+            m_profile = float(np.sum(c_final * _wv))
             m_uptaken = float(n_item.get("uptaken_mg_cm2", 0.0))
             m_residual = float(n_item.get("residual_mg_cm2", 0.0))
             # P9: todos os % de destino sobre m_inputs = dose (+ fertirrigação) + residual,
@@ -1538,6 +1692,10 @@ class Hydrus1DSimulator:
                 "uptaken_kg_ha": m_uptaken * 100.0,
                 "uptaken_pct": uptaken_pct,
                 "residual_mg_cm2": m_residual,
+                "initial_mass_mg_cm2": float(n_item.get("initial_mass_mg_cm2", m_residual)),
+                "input_mass_mg_cm2": float(applied_m),
+                "profile_mass_mg_cm2": float(m_profile),
+                "leached_mass_mg_cm2": float(m_leached),
                 "residual_kg_ha": m_residual * 100.0,
                 "mass_closure_pct": mass_closure_pct,
                 "mass_closure": mass_closure_pct,
